@@ -86,19 +86,37 @@ export class GitHub {
   }
 
   async docs() {
-    const tree = await (await this.call(`/repos/${this.repo}/git/trees/HEAD?recursive=1`)).json();
-    return tree.tree.map((f) => f.path).filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
+    const text = await this.keep(`tree`, async () =>
+      (await this.call(`/repos/${this.repo}/git/trees/HEAD?recursive=1`)).text());
+    return JSON.parse(text).tree.map((f) => f.path).filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
   }
 
-  async rendered(path) {
-    return (await this.call(this.file(path), { accept: "application/vnd.github.html+json" })).text();
+  rendered(path) {
+    return this.keep(`html:${path}`, async () =>
+      (await this.call(this.file(path), { accept: "application/vnd.github.html+json" })).text());
   }
 
-  async raw(path) {
-    return (await this.call(this.file(path), { accept: "application/vnd.github.raw+json" })).text();
+  raw(path) {
+    return this.keep(`raw:${path}`, async () =>
+      (await this.call(this.file(path), { accept: "application/vnd.github.raw+json" })).text());
   }
 
-  async markdown(text) {
-    return (await this.call("/markdown", { method: "POST", body: JSON.stringify({ text, mode: "gfm" }) })).text();
+  // 인터넷이 끊기면 마지막으로 받은 내용을 돌려준다.
+  async keep(name, load) {
+    const cache = await openCache();
+    const url = `https://cache.invalid/${encodeURIComponent(name)}`;
+    try {
+      const text = await load();
+      await cache?.put(url, new Response(text));
+      return text;
+    } catch (e) {
+      const old = e instanceof ApiError ? null : await cache?.match(url);
+      if (old) return old.text();
+      throw e;
+    }
   }
 }
+
+const CACHE = "trip-data";
+const openCache = () => (globalThis.caches ? caches.open(CACHE).catch(() => null) : null);
+export const clearCache = () => globalThis.caches?.delete(CACHE);

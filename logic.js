@@ -1,4 +1,4 @@
-// 화면과 상관없는 계산만 모은 파일. 테스트: node --test site/logic.test.mjs
+// 화면과 상관없는 계산만 모은 파일.
 
 export const LISTS = ["decisions", "bookings", "packing", "expenses"];
 
@@ -27,7 +27,7 @@ export const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(ca
 
 // 최신 데이터에 "항목 하나의 변경"만 얹는다. 다른 사람이 다른 항목을 바꾼 것은 그대로 남는다.
 // base: 고치기 시작할 때 보던 항목. 새 항목이면 null.
-export function applyChange(trip, { action, at, item, base }) {
+export function applyChange(trip, { action, at, item, base, index }) {
   const next = structuredClone(trip);
   if (action === "activePlan") {
     next.activePlan = item;
@@ -43,7 +43,7 @@ export function applyChange(trip, { action, at, item, base }) {
     return next;
   }
   if (!base) {
-    if (i < 0) list.push(item);
+    if (i < 0) list.splice(index ?? list.length, 0, item);
     return next;
   }
   if (i < 0) throw new Conflict(null);
@@ -52,22 +52,171 @@ export function applyChange(trip, { action, at, item, base }) {
   return next;
 }
 
+// 시각이 없는 항목은 적힌 자리(바로 앞 항목 뒤)에 그대로 둔다.
 export function byTime(items) {
-  const key = (x) => {
+  let last = -1;
+  const keyed = items.map((x, i) => {
     const m = /^(\d{1,2}):(\d{2})/.exec(x.time ?? "");
-    return m ? Number(m[1]) * 60 + Number(m[2]) : 9999;
-  };
-  return [...items].sort((a, b) => key(a) - key(b));
+    if (m) last = Number(m[1]) * 60 + Number(m[2]);
+    return { x, i, t: last };
+  });
+  return keyed.sort((a, b) => a.t - b.t || a.i - b.i).map((k) => k.x);
 }
 
-export function totals(expenses) {
+// ---------- 날짜 ----------
+
+const WEEK = "일월화수목금토";
+const utc = (iso) => new Date(`${iso}T00:00:00Z`);
+export const isDate = (s) => /^\d{4}-\d\d-\d\d$/.test(s ?? "");
+export const addDays = (iso, n) => new Date(utc(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
+export const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+export const weekday = (iso) => utc(iso).getUTCDay();
+export function dateLabel(iso) {
+  if (!isDate(iso)) return iso ?? "";
+  return `${Number(iso.slice(5, 7))}/${Number(iso.slice(8))}(${WEEK[weekday(iso)]})`;
+}
+export function today(now = new Date()) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(now);
+}
+export function countdown(iso, now) {
+  const n = daysBetween(now, iso);
+  return n > 0 ? `D-${n}` : n === 0 ? "D-DAY" : `D+${-n}`;
+}
+
+// ---------- 숫자 ----------
+
+export function num(v) {
+  const s = String(v ?? "").replace(/,/g, "").trim();
+  return s !== "" && Number.isFinite(Number(s)) ? Number(s) : null;
+}
+export const manwon = (n) => `${(n / 10000).toFixed(1)}만`;
+export const dayCost = (day) => (day.items ?? []).reduce((sum, i) => sum + (num(i.cost) ?? 0), 0);
+export const planCost = (plan) => (plan.days ?? []).reduce((sum, d) => sum + dayCost(d), 0);
+export function planDates(plan) {
+  const dates = (plan?.days ?? []).map((d) => d.date).filter(isDate).sort();
+  return dates.length ? { start: dates[0], end: dates.at(-1) } : null;
+}
+
+// 낸 사람별 합계와 "누가 누구에게 얼마"를 통화마다 구한다.
+export function settle(expenses, people = 2) {
   const out = {};
   for (const e of expenses) {
-    const n = Number(String(e.amount).replace(/[^\d.-]/g, ""));
-    if (n) out[e.currency || "KRW"] = (out[e.currency || "KRW"] ?? 0) + n;
+    const n = num(e.amount);
+    if (!n) continue;
+    const c = (out[e.currency || "KRW"] ??= { total: 0, paid: {}, unknown: 0 });
+    c.total += n;
+    if (e.paidBy) c.paid[e.paidBy] = (c.paid[e.paidBy] ?? 0) + n;
+    else c.unknown += n;
+  }
+  for (const c of Object.values(out)) {
+    c.each = c.total / people;
+    const names = Object.keys(c.paid).sort((a, b) => c.paid[b] - c.paid[a]);
+    if (!c.unknown && names.length <= people) {
+      const back = c.paid[names[0]] - c.each;
+      if (people === 2 && back > 0) c.owe = { to: names[0], from: names[1] ?? "", amount: Math.round(back) };
+    }
   }
   return out;
 }
+
+// ---------- 일정 항목의 종류 (아이콘) ----------
+
+const KINDS = [
+  [/비행기|항공/, "plane"], [/^숙박/, "bed-double"], [/로커|캐리어|짐/, "luggage"],
+  [/점심|저녁|아침:|조식|라멘|카페/, "utensils"], [/버스|셔틀/, "bus"],
+  [/지하철|특급|열차|전철|→/, "train-front"], [/쇼핑|기념품|시장|상점가/, "shopping-bag"],
+  [/산책|거리|구경/, "footprints"],
+];
+export const kindOf = (title) => KINDS.find(([re]) => re.test(title ?? ""))?.[1] ?? "landmark";
+
+// ---------- 자료 읽기 ----------
+
+export function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  const [head, ...body] = rows.filter((r) => r.some((c) => c !== ""));
+  return head ? body.map((r) => Object.fromEntries(head.map((k, i) => [k.trim(), r[i] ?? ""]))) : [];
+}
+
+// { 노선: { "출발~귀국": { depart, return, price, at, source } } }. 같은 조합은 가장 최근에 본 값.
+export function faresByRoute(rows) {
+  const out = {};
+  for (const r of [...rows].sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))) {
+    const price = num(r.price_krw);
+    if (!price || !isDate(r.depart) || !isDate(r.return)) continue;
+    (out[r.route] ??= {})[`${r.depart}~${r.return}`] =
+      { depart: r.depart, return: r.return, price, at: r.checked_at, source: r.source };
+  }
+  return out;
+}
+
+export function panelData(html) {
+  const m = /<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(html ?? "");
+  return m ? JSON.parse(m[1]) : null;
+}
+
+// 판매처 가격: 가장 최근 기록에서 하루 안에 본 값 가운데 최저.
+const stamp = (s) => new Date(s.length > 10 ? `${s.replace(" ", "T")}:00+09:00` : `${s}T00:00:00+09:00`).getTime();
+export function bestSeller(trip) {
+  if (!trip?.sellers?.length) return null;
+  const newest = Math.max(...trip.sellers.map((s) => stamp(s.at)));
+  return trip.sellers.filter((s) => newest - stamp(s.at) <= 864e5).reduce((a, b) => (b.price < a.price ? b : a));
+}
+export function lowHistory(trip) {
+  const low = new Map();
+  for (const points of Object.values(trip?.series ?? {})) {
+    for (const [at, price] of points) low.set(at, Math.min(low.get(at) ?? Infinity, price));
+  }
+  return [...low].map(([at, price]) => ({ at, t: stamp(at), price })).sort((a, b) => a.t - b.t);
+}
+
+export function calendar(window, nights, cells) {
+  const out = [];
+  const first = addDays(window.start, -weekday(window.start));
+  const last = addDays(window.end, 6 - weekday(window.end));
+  for (let d = first; d <= last; d = addDays(d, 1)) {
+    const inside = d >= window.start && d <= window.end;
+    const fits = inside && addDays(d, nights) <= window.end;
+    out.push({ date: d, inside, fits, ...(fits ? cells[`${d}~${addDays(d, nights)}`] : null) });
+  }
+  return out;
+}
+
+// 같은 화면의 가격들 사이에서 싼 쪽 1/3, 가운데, 비싼 쪽 1/3
+export function priceLevel(price, all) {
+  const lo = Math.min(...all), hi = Math.max(...all);
+  if (hi === lo) return "low";
+  const r = (price - lo) / (hi - lo);
+  return r < 1 / 3 ? "low" : r < 2 / 3 ? "mid" : "high";
+}
+
+// 하루마다 겹치지 않는 사진을 고른다. 제목에 맞는 사진이 먼저다.
+export function photosForDays(days, photos) {
+  const used = new Set(), out = {};
+  const hit = (p, text) => (p.match ?? []).some((w) => text.includes(w));
+  for (const texts of [(d) => d.title, (d) => (d.items ?? []).map((i) => i.title).join(" ")]) {
+    for (const d of days) {
+      if (out[d.id]) continue;
+      const p = photos.find((x) => !used.has(x.id) && hit(x, texts(d) ?? ""));
+      if (p) { out[d.id] = p; used.add(p.id); }
+    }
+  }
+  return out;
+}
+
+// ---------- 저장, 초대 ----------
 
 export function encodeText(text) {
   const bytes = new TextEncoder().encode(text);
@@ -78,10 +227,6 @@ export function encodeText(text) {
 
 export function decodeText(b64) {
   return new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-}
-
-export function priceSection(readme) {
-  return /<!-- auto:start -->([\s\S]*?)<!-- auto:end -->/.exec(readme)?.[1].trim() ?? "";
 }
 
 // 주소의 # 뒤는 서버로 전송되지 않는다.

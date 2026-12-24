@@ -1,0 +1,64 @@
+// 화면 조각. 사용자가 적은 글자는 모두 textContent로만 넣는다.
+
+export const $ = (id) => document.getElementById(id);
+
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v == null) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "css") for (const [name, value] of Object.entries(v)) el.style.setProperty(name, value);
+    else if (k in el) el[k] = v;
+    else if (v !== false) el.setAttribute(k, v);
+  }
+  el.append(...children.flat(Infinity).filter((c) => c != null && c !== false && c !== ""));
+  return el;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+export function s(tag, props = {}, ...children) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(props)) el.setAttribute(k, v);
+  el.append(...children);
+  return el;
+}
+
+export function icon(name) {
+  return s("svg", { class: "icon", "aria-hidden": "true" }, s("use", { href: `#i-${name}` }));
+}
+
+export function photo(p, className = "") {
+  if (!p) return h("div", { className: `photo empty ${className}`, "aria-hidden": "true" });
+  const img = h("img", { src: p.url, alt: p.alt ?? "", decoding: "async", referrerPolicy: "no-referrer" });
+  if (p.focus) img.style.objectPosition = p.focus;
+  const box = h("div", { className: `photo ${className}` }, img);
+  img.addEventListener("error", () => { img.remove(); box.classList.add("empty"); });
+  return box;
+}
+
+export function segments(label, options, value, pick) {
+  return h("div", { className: "segments", role: "group", "aria-label": label }, options.map(([id, text]) =>
+    h("button", { type: "button", "aria-pressed": String(id === value), onclick: () => pick(id) }, text)));
+}
+
+export const external = (href, ...children) =>
+  h("a", { href, target: "_blank", rel: "noopener noreferrer" }, ...children);
+
+let timer;
+export function toast(text, action, run) {
+  const box = $("toast");
+  box.replaceChildren(h("span", {}, text), action
+    ? h("button", { onclick: () => { box.classList.remove("on"); run(); } }, action) : "");
+  box.classList.add("on");
+  clearTimeout(timer);
+  timer = setTimeout(() => box.classList.remove("on"), action ? 7000 : 2600);
+}
+
+export function sheet(title, ...children) {
+  const dialog = $("dialog");
+  dialog.replaceChildren(
+    h("div", { className: "sheet-head" }, h("h2", { id: "dialog-title" }, title),
+      h("button", { type: "button", className: "ghost", "aria-label": "닫기", onclick: () => dialog.close() }, "닫기")),
+    ...children.flat());
+  if (!dialog.open) dialog.showModal();
+}
