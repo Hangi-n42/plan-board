@@ -1,5 +1,5 @@
 import {
-  bestSeller, buySignals, byTime, clock, dayRoutes, dayState, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
+  bestSeller, buySignals, byTime, clock, dayRoutes, dayState, dayWeather, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
   lowHistory, manwon, num, photosForDays, planCost, planDates, priceLevel, settle, today,
 } from "./logic.js";
 import { $, external, h, icon, photo, s, segments } from "./ui.js";
@@ -43,7 +43,7 @@ function home(app, root) {
   const places = [...new Set(f.plan.days.map((d) => d.stay).filter(Boolean))];
   const photos = photosForDays(f.plan.days, extras.photos);
   if (f.plan.days.some((d) => d.date === now)) {
-    return root.replaceChildren(...onTrip(app, f.plan, clock()), h("div", { className: "page" }, strip(f.plan, photos), weather(extras)));
+    return root.replaceChildren(...onTrip(app, f.plan, clock()), h("div", { className: "page" }, strip(f.plan, photos), weather(f.plan, extras)));
   }
   const total = f.totalFor(f.plan);
   const left = trip.decisions.filter((d) => !d.done);
@@ -75,7 +75,7 @@ function home(app, root) {
             : h("p", { className: "blank" }, "모두 정했어요."),
           h("p", { className: "progress-line" }, `예약 ${booked.filter((b) => b.status === "예약함").length}/${booked.length}개`, bar(booked.filter((b) => b.status === "예약함").length, booked.length))),
         ways(app, f)),
-      weather(extras)));
+      weather(f.plan, extras)));
 }
 
 const STATES = { buy: "살 만함", wait: "더 기다리기", old: "다시 확인", none: "자료 없음" };
@@ -151,6 +151,7 @@ function onTrip(app, p, { date, minute }) {
           : h("div", { className: "now-item" }, h("p", {}, "지금"), h("h2", {}, s.next ? "비어 있는 시간이에요" : "오늘 일정이 끝났어요")),
         s.next && s.next !== s.ride && line(`다음, ${hhmm(s.next.start)} (${duration(s.next.start - minute)} 뒤)`, s.next),
         !s.next && s.stay && line("오늘 밤", { item: s.stay })),
+      h("section", {}, title("날씨와 옷차림"), wear(day, app.extras)),
       rest.length > 0 && h("section", {}, title("그다음 일정", link(`#/plan/${day.id}`, "하루 전체")),
         h("ul", { className: "rows" }, rest.map((x) => h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: day.id }, x.item) },
           h("span", {}, x.item.title), h("b", {}, hhmm(x.start))))))),
@@ -200,17 +201,27 @@ function ways(app, f) {
       h("small", {}, `항공 ${manwon(x.fare)} + 현지 이동 ${manwon(x.move)}. 공항에서 ${x.door}`)))));
 }
 
-function weather(extras) {
-  const last = extras.weather.at(-1)?.collected_at;
-  const rows = extras.weather.filter((w) => w.collected_at === last);
+const degrees = (p) => `${Math.round(p.min)}°~${Math.round(p.max)}°`;
+const forecast = (day, extras) => dayWeather(day, { ...extras, now: today() });
+
+// 하루의 기온과 옷차림. 평년값은 예보가 아니라고 꼭 적는다.
+function wear(day, extras) {
+  const w = forecast(day, extras);
+  if (!w) return null;
+  const real = w.places.filter((p) => !p.normal);
+  return h("div", { className: "wear" },
+    h("p", {}, w.places.map((p) => h("span", {}, `${p.place} `, h("b", {}, degrees(p)), p.snow > 0 && ` 눈 ${p.snow}cm`, p.normal && real.length > 0 && " (평년값)"))),
+    h("p", {}, w.clothes.join(", ")),
+    h("small", {}, real.length ? `${dateLabel(real[0].at)}에 나온 예보${real.some((p) => p.old) ? ", 오래돼서 달라졌을 수 있어요" : ""}` : "예보가 아니라 2월 평년값이에요"));
+}
+
+function weather(p, extras) {
+  const rows = p.days.filter((d) => isDate(d.date)).map((d) => [d, wear(d, extras)]).filter(([, el]) => el);
   if (!rows.length) return null;
-  const places = [...new Set(rows.map((r) => r.place))];
-  return h("section", {}, title("여행 기간 날씨"), h("div", { className: "scroll" }, h("table", { className: "weather" },
-    h("thead", {}, h("tr", {}, h("th", {}, "지역"), [...new Set(rows.map((r) => r.date))].map((d) => h("th", {}, dateLabel(d))))),
-    h("tbody", {}, places.map((p) => h("tr", {}, h("th", {}, p), [...new Set(rows.map((r) => r.date))].map((d) => {
-      const r = rows.find((x) => x.place === p && x.date === d);
-      return h("td", {}, r ? `${Math.round(r.min_c)}° / ${Math.round(r.max_c)}°` : "-", r && num(r.snow_cm) > 0 && h("small", {}, `눈 ${r.snow_cm}cm`));
-    })))))), h("p", { className: "muted" }, "자료 ", external("https://open-meteo.com/", "Open-Meteo"), " (CC BY 4.0)"));
+  return h("section", {}, title("날씨와 옷차림"),
+    h("ul", { className: "wears" }, rows.map(([d, el]) => h("li", {}, h("b", {}, dateLabel(d.date)), el))),
+    h("p", { className: "muted" }, "예보는 여행 16일쯤 전부터 하루씩 채워져요. 그전에는 평년값을 보여 줘요. 예보 ", external("https://open-meteo.com/", "Open-Meteo"), " (CC BY 4.0)",
+      extras.climate?.source && [", 평년값 ", external(extras.climate.source, "일본 기상청 평년값 정리")]));
 }
 
 // ---------- 일정 ----------
@@ -243,6 +254,7 @@ function plan(app, root, arg) {
     h("div", { className: "days" }, p.days.map((d, i) => h("section", { className: "day", id: `day-${d.id}`, "aria-label": `${i + 1}일차 ${d.title}` },
       h("div", { className: "day-head" }, photo(photos[d.id], "cover"),
         h("div", {}, h("p", {}, `${i + 1}일차, ${dateLabel(d.date)}`), h("h2", {}, d.title), d.stay && h("p", {}, icon("bed-double"), `${d.stay} 숙박`))),
+      wear(d, extras),
       h("ol", { className: "timeline" }, byTime(d.items ?? []).map((item) => {
         const [from, to] = (item.time || "").split("~");
         return h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: d.id }, item) },

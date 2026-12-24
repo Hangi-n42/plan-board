@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, buySignals, byTime, calendar, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
+import { applyChange, buySignals, byTime, calendar, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -95,4 +95,18 @@ test("구매 신호: 시간대별로 판단하고, 오래된 값으로는 사라
   assert.deepEqual(ask("2030-01-09").map((x) => x.state), ["old", "old"]);
   assert.equal(ask("2030-01-02", {})[0].state, "none");
   assert.deepEqual(buySignals({ text: "나", amount: "" }, { fares, panel, now: "2030-01-02" }), []);
+});
+
+test("날씨: 최근 예보가 먼저고, 없으면 평년값이라고 표시한다", () => {
+  const climate = { places: { 도시: { min_c: 1.4, max_c: 10 }, 산골: { min_c: -5, max_c: 4 } } };
+  const row = (collected_at, min_c, extra = {}) => ({ collected_at, place: "도시", date: "2030-02-10", min_c, max_c: "9", precip_mm: "0", snow_cm: "0", ...extra });
+  const day = { date: "2030-02-10", title: "도시 → 산골", items: [] };
+  const plain = dayWeather(day, { climate, now: "2030-01-01" });
+  assert.ok(plain.places.every((p) => p.normal));
+  assert.equal(plain.clothes.length, 3);
+  const got = dayWeather({ ...day, title: "도시" }, { climate, weather: [row("2030-02-01 09:00", "8"), row("2030-02-03 09:00", "5", { precip_mm: "4" })], now: "2030-02-04" });
+  assert.deepEqual(got.places, [{ place: "도시", min: 5, max: 9, snow: 0, rain: 4, at: "2030-02-03", old: false }]);
+  assert.deepEqual(got.clothes, ["외투와 니트", "우산"]);
+  assert.equal(dayWeather({ ...day, title: "도시" }, { climate, weather: [row("2030-02-01", "8")], now: "2030-02-08" }).places[0].old, true);
+  assert.equal(dayWeather({ ...day, title: "바다" }, { climate, now: "2030-02-08" }), null);
 });

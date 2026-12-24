@@ -345,3 +345,27 @@ export function buySignals(target, { fares, panel, window: w, now }) {
       state: !best ? "none" : !fresh.length ? "old" : best.price <= goal ? "buy" : "wait" };
   });
 }
+
+// ---------- 날씨와 옷차림 ----------
+
+// 그날 들르는 곳마다 가장 최근 예보를 쓰고, 예보가 없으면 평년값을 쓴다. normal이면 예보가 아니다.
+export function dayWeather(day, { weather = [], climate, now }) {
+  const text = [day.title, day.stay, ...(day.items ?? []).map((i) => i.title)].join(" ");
+  const names = [...new Set([...Object.keys(climate?.places ?? {}), ...weather.map((w) => w.place)])].filter((p) => text.includes(p));
+  const places = names.flatMap((place) => {
+    const w = weather.filter((x) => x.place === place && x.date === day.date && num(x.min_c) !== null).sort((a, b) => (a.collected_at < b.collected_at ? 1 : -1))[0];
+    if (w) return [{ place, min: num(w.min_c), max: num(w.max_c), snow: num(w.snow_cm) ?? 0, rain: num(w.precip_mm) ?? 0, at: w.collected_at.slice(0, 10), old: daysBetween(w.collected_at.slice(0, 10), now) > 3 && day.date >= now }];
+    const c = climate?.places?.[place];
+    return c ? [{ place, min: c.min_c, max: c.max_c, normal: true }] : [];
+  });
+  return places.length ? { places, clothes: clothes(places) } : null;
+}
+function clothes(places) {
+  const min = Math.min(...places.map((p) => p.min)), warmest = Math.max(...places.map((p) => p.min));
+  return [
+    min <= -3 ? "두꺼운 패딩, 목도리, 장갑" : min <= 3 ? "겨울 외투와 목도리" : min <= 10 ? "외투와 니트" : "가벼운 겉옷",
+    (places.some((p) => p.snow > 0) || min <= -3) && "눈길에 젖지 않고 덜 미끄러운 신발",
+    places.some((p) => p.rain >= 1 && !p.snow) && "우산",
+    warmest - min >= 5 && "지역마다 기온 차이가 커서 벗기 쉽게 겹쳐 입기",
+  ].filter(Boolean);
+}
