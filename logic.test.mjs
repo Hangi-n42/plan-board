@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, byTime, calendar, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
+import { applyChange, buySignals, byTime, calendar, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -84,4 +84,15 @@ test("오늘: 지금 일정, 빈 시간, 다음에 탈 것", () => {
   assert.equal(dayState(day, 1200).stay.id, "d");
   assert.deepEqual([duration(23), duration(60), duration(125)], ["23분", "1시간", "2시간 5분"]);
   assert.deepEqual(clock(new Date("2030-01-01T15:30:00Z")), { date: "2030-01-02", minute: 30 });
+});
+
+test("구매 신호: 시간대별로 판단하고, 오래된 값으로는 사라고 하지 않는다", () => {
+  const fare = (depart, ret, price, at = "2030-01-01") => ({ depart, return: ret, price, at, source: "x" });
+  const fares = { "가-나": { a: fare("2030-03-01", "2030-03-05", 400000), b: fare("2030-03-02", "2030-03-06", 430000), c: fare("2030-05-01", "2030-05-05", 100000) }, "가-다": { a: fare("2030-03-01", "2030-03-05", 100000) } };
+  const panel = { stale_days: 3, routes: [{ code: "N", name: "나 왕복", trips: { a: { depart: "2030-03-01", return: "2030-03-05", sellers: [{ seller: "s", price: 460000, at: "2030-01-01 10:00" }] } } }] };
+  const ask = (now, f = fares) => buySignals({ text: "나 왕복 1인", amount: "420000" }, { fares: f, panel, window: { start: "2030-03-01", end: "2030-03-10", nights: [4] }, now });
+  assert.deepEqual(ask("2030-01-02").map((x) => [x.basis, x.state, x.diff, x.under.length]), [["all", "buy", -20000, 1], ["time", "wait", 40000, 0]]);
+  assert.deepEqual(ask("2030-01-09").map((x) => x.state), ["old", "old"]);
+  assert.equal(ask("2030-01-02", {})[0].state, "none");
+  assert.deepEqual(buySignals({ text: "나", amount: "" }, { fares, panel, now: "2030-01-02" }), []);
 });

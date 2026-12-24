@@ -1,9 +1,9 @@
 // 화면과 상관없는 계산만 모은 파일.
 
-export const LISTS = ["decisions", "bookings", "packing", "expenses"];
+export const LISTS = ["decisions", "bookings", "packing", "expenses", "targets"];
 
 export function blankTrip() {
-  return { version: 1, activePlan: "", plans: [], decisions: [], bookings: [], packing: [], expenses: [] };
+  return { version: 1, activePlan: "", plans: [], decisions: [], bookings: [], packing: [], expenses: [], targets: [] };
 }
 
 export function getList(trip, at) {
@@ -321,4 +321,27 @@ export function dayState(day, minute) {
     later,
     stay: (day.items ?? []).find(isStay) ?? null,
   };
+}
+
+// ---------- 항공권 구매 신호 ----------
+
+// 목표 문장에 도시 이름이 있는 노선만 모아 시간대별로 가장 싼 값을 본다.
+// 확인한 지 오래된 값만 있으면 목표보다 싸도 'buy'라고 하지 않는다.
+export function buySignals(target, { fares, panel, window: w, now }) {
+  const goal = num(target.amount), fits = (o) => !w || (o.depart >= w.start && o.return <= w.end && w.nights.includes(daysBetween(o.depart, o.return)));
+  if (!goal) return [];
+  const all = Object.entries(fares).filter(([route]) => target.text.includes(route.split("-").at(-1)))
+    .flatMap(([route, cells]) => Object.values(cells).map((c) => ({ ...c, route, at: c.at.slice(0, 10) })));
+  const time = (panel?.routes ?? []).filter((r) => r.name.endsWith("왕복") && target.text.includes(r.name.split(" ")[0]))
+    .flatMap((r) => Object.values(r.trips).flatMap((t) => {
+      const best = bestSeller(t);
+      return best ? [{ depart: t.depart, return: t.return, price: best.price, at: best.at.slice(0, 10), source: best.seller, route: r.code, url: t.google_url }] : [];
+    }));
+  return [["all", all], ["time", time]].map(([basis, list]) => {
+    const offers = list.filter(fits).sort((a, b) => a.price - b.price);
+    const fresh = offers.filter((o) => daysBetween(o.at, now) <= (panel?.stale_days ?? 3));
+    const best = fresh[0] ?? offers[0] ?? null;
+    return { basis, best, goal, diff: best ? best.price - goal : null, under: fresh.filter((o) => o.price <= goal),
+      state: !best ? "none" : !fresh.length ? "old" : best.price <= goal ? "buy" : "wait" };
+  });
 }

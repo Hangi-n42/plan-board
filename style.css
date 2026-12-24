@@ -125,6 +125,20 @@ a.figure:hover strong { color: var(--red); }
 
 .quick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px !important; }
 
+/* 구매 신호 */
+h1 + .signals { margin-block: 24px 40px; }
+.signals ul { display: grid; margin-block: 12px; border-top: 1px solid var(--line); }
+.signals li { padding-block: 16px; border-bottom: 1px solid var(--line); }
+.signals li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 600; }
+.signals li p { margin: 0; }
+.signals li small { color: var(--dim); font-size: 13px; }
+.signals li button { gap: 10px; width: 100%; justify-content: flex-start; padding: 0; border: 0; background: none; }
+.signals li button strong { font-size: 26px; font-weight: 750; letter-spacing: -.02em; }
+.signals li button .icon { margin-left: auto; }
+.state { padding: 3px 10px; border-radius: 6px; background: var(--mid); font-size: 14px; }
+.state.buy { background: var(--low); }
+.state.old { background: var(--high); }
+
 /* 여행 중 */
 .today-head { position: relative; display: flex; align-items: flex-end; min-height: 200px; color: #fff; }
 .today-head .cover { position: absolute; inset: 0; }
@@ -326,6 +340,7 @@ textarea { resize: vertical; }
   .doc-list { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 900px) {
+  .signals ul { grid-template-columns: 1fr 1fr; column-gap: 64px; }
   .now { grid-template-columns: 1fr 1fr; gap: 40px 64px; align-items: start; }
   .preview { grid-template-columns: 1fr 1fr; } .preview p { grid-column: 1 / -1; }
   .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }

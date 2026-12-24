@@ -1,5 +1,5 @@
 import {
-  bestSeller, byTime, clock, dayRoutes, dayState, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
+  bestSeller, buySignals, byTime, clock, dayRoutes, dayState, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
   lowHistory, manwon, num, photosForDays, planCost, planDates, priceLevel, settle, today,
 } from "./logic.js";
 import { $, external, h, icon, photo, s, segments } from "./ui.js";
@@ -65,6 +65,7 @@ function home(app, root) {
         figure("남은 결정", `${left.length}개`, left[0]?.due ? `가장 빠른 기한 ${dateLabel(left.map((d) => d.due).filter(isDate).sort()[0])}` : "기한 없음", "#/todo"),
         figure("100엔", f.rate && `${f.rate.toFixed(1)}원`, extras.rates.length ? `${dateLabel(extras.rates.at(-1).date)} 기준` : "환율 자료 없음")),
 
+      signals(app, f),
       strip(f.plan, photos),
       h("section", { className: "quick" }, h("a", { className: "button", href: "#/today" }, icon("map-pin"), "여행 중 화면 미리 보기")),
 
@@ -75,6 +76,41 @@ function home(app, root) {
           h("p", { className: "progress-line" }, `예약 ${booked.filter((b) => b.status === "예약함").length}/${booked.length}개`, bar(booked.filter((b) => b.status === "예약함").length, booked.length))),
         ways(app, f)),
       weather(extras)));
+}
+
+const STATES = { buy: "살 만함", wait: "더 기다리기", old: "다시 확인", none: "자료 없음" };
+const BASES = { all: "모든 시간대 (저녁 출발 포함)", time: "아침 출발, 저녁 귀국" };
+
+// 목표 가격과 비교한 결과를 시간대별로 보여 준다.
+function signals(app, f) {
+  const { trip, extras, ui } = app, now = today();
+  const due = trip.decisions.find((d) => !d.done && d.text.includes("항공권") && isDate(d.due))?.due;
+  return (trip.targets ?? []).map((target) => {
+    const found = buySignals(target, { fares: f.fares, panel: extras.panel, window: extras.config?.window, now });
+    if (!found.length) return null;
+    const open = (x) => {
+      Object.assign(ui, { basis: x.basis, route: x.best.route, nights: daysBetween(x.best.depart, x.best.return), date: x.best.depart });
+      app.go("price");
+    };
+    const why = (x) => {
+      const price = `${won(Math.abs(x.diff))} ${x.diff > 0 ? "비싸요" : "싸요"}`;
+      if (x.state === "old") return `${dateLabel(x.best.at)}에 본 값이라 오래됐어요. 지금 가격을 다시 확인해야 판단할 수 있어요.`;
+      if (x.state === "buy") return `기준보다 ${price}. 기준에 든 날짜는 ${x.under.length}개예요.`;
+      return x.diff === 0 ? "기준과 같아요." : `기준보다 ${price}.`;
+    };
+    const left = due && daysBetween(now, due);
+    return h("section", { className: "signals" },
+      title("지금 사도 될까", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
+      h("p", {}, `${target.text} ${won(num(target.amount))} 이하면 사기로 했어요.`),
+      h("ul", {}, found.map((x) => h("li", {},
+        h("div", {}, h("b", { className: `state ${x.state}` }, STATES[x.state]), h("span", {}, BASES[x.basis])),
+        x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
+          h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
+          h("p", {}, why(x)), h("small", {}, `${dateLabel(x.best.at)} ${x.best.source}에서 본 값`)]
+          : h("p", {}, "아직 확인한 가격이 없어요.")))),
+      h("p", { className: "muted" }, found.some((x) => x.state === "buy") && "본 뒤에 값이 바뀌었거나 자리가 없을 수 있어요. 결제 전에 지금 가격, 편 시각, 수하물을 꼭 다시 확인하세요. ",
+        left >= 0 && (left <= 7 ? `항공권을 정하기로 한 날(${dateLabel(due)})이 ${left ? `${left}일 남았어요` : "오늘이에요"}.` : `항공권은 ${dateLabel(due)}까지 정하기로 했어요.`)));
+  });
 }
 
 const strip = (p, photos) => h("section", {}, title("하루하루", link("#/plan", "전체 일정")),
@@ -313,7 +349,7 @@ function price(app, root) {
   const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low);
   const set = (change) => { Object.assign(ui, change); app.render(); };
 
-  root.replaceChildren(h("div", { className: "page" }, h("h1", {}, "항공권"),
+  root.replaceChildren(h("div", { className: "page" }, h("h1", {}, "항공권"), signals(app, f),
     h("div", { className: "controls" },
       hasPanel && segments("시간대", [["all", "모든 시간대"], ["time", "아침 출발, 저녁 귀국"]], basis, (v) => set({ basis: v, route: "", date: "" })),
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
@@ -331,11 +367,19 @@ function price(app, root) {
     h("div", { className: "ways-box" }, ways(app, f))));
 }
 
+// 구글 항공권을 같은 노선과 날짜로 연다.
+const AIRPORTS = { 김해: "PUS", 나고야: "NGO", 오사카: "KIX" };
+function googleFlights(route, c) {
+  const [from, to] = route.split("-").map((x) => AIRPORTS[x]);
+  const q = from && to ? `&q=${encodeURIComponent(`Flights to ${to} from ${from} on ${c.depart} through ${c.return}`)}` : "";
+  return `https://www.google.com/travel/flights?hl=ko&curr=KRW${q}`;
+}
+
 function detail(app, f, r, c, basis) {
   const box = (...children) => h("section", { className: "detail" }, children);
   const head = [h("p", { className: "muted" }, r.name), h("h2", {}, `${dateLabel(c.depart)} 출발, ${dateLabel(c.return)} 귀국`),
     h("p", { className: "big" }, won(c.price)), h("p", { className: "muted" }, `두 사람이면 ${won(c.price * 2)}`)];
-  const search = external("https://www.google.com/travel/flights?hl=ko&curr=KRW", "구글 항공권에서 다시 보기", icon("external-link"));
+  const search = external(/^https:\/\/www\.google\.com\//.test(c.trip?.google_url) ? c.trip.google_url : googleFlights(r.name, c), "구글 항공권에서 다시 보기", icon("external-link"));
   search.className = "button";
   if (basis === "all") {
     const others = Object.entries(f.fares).filter(([name]) => name !== r.name).map(([name, x]) => [name, x[`${c.depart}~${c.return}`]]).filter(([, x]) => x);

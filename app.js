@@ -120,9 +120,10 @@ const FIELDS = {
   decisions: { text: ["정할 것", "text", true], due: ["언제까지", "date"] },
   bookings: { text: ["예약할 것", "text", true], status: ["상태", ["예약 전", "예약함", "취소"]], due: ["언제까지", "date"], note: ["메모 (공개되지 않아요. 예약번호는 여기에)", "area"] },
   packing: { text: ["준비물", "text", true] },
+  targets: { text: ["무엇의 목표 가격인지 (도시 이름이 들어가야 해요)", "text", true], amount: ["1인 목표 가격 (원)", "number", true], note: ["메모 (누구나 볼 수 있어요)", "area"] },
   expenses: { text: ["내용", "text", true], amount: ["금액", "number", true], currency: ["통화", ["KRW", "JPY"]], paidBy: ["낸 사람", "text"], date: ["날짜", "date"] },
 };
-const TITLES = { item: "일정", decisions: "정할 것", bookings: "예약", packing: "준비물", expenses: "쓴 돈" };
+const TITLES = { item: "일정", decisions: "정할 것", bookings: "예약", packing: "준비물", expenses: "쓴 돈", targets: "목표 가격" };
 
 const maps = (kind, item) => kind === "item" && item ? h("div", { className: "map-links" },
   mapLinks(item, app.extras.places).map(([text, url]) => {
