@@ -342,6 +342,7 @@ function article(app, html, from) {
   el.innerHTML = html;
   el.querySelectorAll('[lang="mermaid"], .highlight-source-mermaid, section.js-render-needs-enrichment, .anchor').forEach((x) => x.remove());
   el.querySelectorAll("img").forEach((x) => { if (!/^https:\/\/live\.staticflickr\.com\//.test(x.src)) x.remove(); });
+  el.querySelectorAll("details").forEach((x) => { if (x.textContent.trim() === x.querySelector("summary")?.textContent.trim()) x.remove(); }); // 그림만 있던 칸
   el.querySelectorAll("table").forEach((t) => { const box = h("div", { className: "scroll", tabIndex: 0 }); t.replaceWith(box); box.append(t); });
   el.querySelectorAll("a[href]").forEach((a) => {
     const href = a.getAttribute("href");
