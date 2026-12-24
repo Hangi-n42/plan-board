@@ -1,11 +1,12 @@
 import { applyChange, blankTrip, clock, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
 import { $, external, h, icon, photo, sheet, toast } from "./ui.js";
+import { cardsBlock } from "./cards.js";
 import { VIEWS } from "./views.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
-const PAGES = [...Object.keys(TABS), "today"]; // 메뉴에 없는 화면까지
+const PAGES = [...Object.keys(TABS), "today", "cards"]; // 메뉴에 없는 화면까지
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`trip.${k}`)); } catch { return null; } },
@@ -140,7 +141,8 @@ function view(kind, item) {
     item.status && h("p", {}, item.status),
     num(item.cost) !== null && h("p", {}, `1인 ${num(item.cost).toLocaleString("ko-KR")}엔`),
     item.note && h("p", {}, item.note),
-    maps(kind, item));
+    maps(kind, item),
+    kind === "item" && cardsBlock(item, app.extras.phrases));
 }
 
 function edit(at, base) {
@@ -195,7 +197,8 @@ function edit(at, base) {
   };
   if (base) buttons.append(h("button", { type: "button", className: "danger", onclick: () => submit("delete") }, icon("trash-2"), "지우기"));
   sheet(`${TITLES[kind]} ${base ? "고치기" : "추가"}`,
-    h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, maps(kind, base), notice, buttons));
+    h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, maps(kind, base), notice, buttons),
+    kind === "item" && cardsBlock(base, app.extras.phrases));
 }
 const listOf = (at) => at.list ? app.trip[at.list] : app.trip.plans.find((p) => p.id === at.plan)?.days.find((d) => d.id === at.day)?.items;
 
@@ -273,7 +276,7 @@ function render() {
   $("top").replaceChildren(
     h("a", { className: "brand", href: "#/home", "aria-label": "우리 계획 홈" }, h("img", { src: "icon.svg", alt: "", width: 28, height: 28 }), h("span", {}, "우리 계획")),
     h("nav", { "aria-label": "주 메뉴" }, Object.entries(TABS).map(([id, [text, name]]) =>
-      h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": (tab === "today" ? "home" : tab) === id ? "page" : null }, icon(name), h("span", {}, text)))),
+      h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": (TABS[tab] ? tab : "home") === id ? "page" : null }, icon(name), h("span", {}, text)))),
     h("div", { className: "tools" },
       h("button", { id: "sync", className: sync.bad ? "bad" : "", title: "지금 새로고침", onclick: () => refresh(true) }, icon("refresh-cw"), h("span", {}, sync.text)),
       app.canEdit

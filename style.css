@@ -143,6 +143,17 @@ h1 + .signals { margin-block: 24px 40px; }
 .state.buy { background: var(--low); }
 .state.old { background: var(--high); }
 
+/* 일본어 카드 */
+[lang=ja] { word-break: normal; line-break: strict; }
+.sheet-head button { flex: none; }
+dialog form + .cards { margin-top: 32px; }
+.rows li > button > .icon { flex: none; }
+.card-ja { font-size: clamp(34px, 10vw, 46px); font-weight: 750; line-height: 1.4; }
+.card-name { font-size: 28px; font-weight: 700; }
+.card-read { color: var(--dim); font-size: 17px; }
+.card-groups { display: grid; gap: 36px; margin-top: 28px; }
+.card-groups > section { margin: 0; }
+
 /* 여행 중 */
 .today-head { position: relative; display: flex; align-items: flex-end; min-height: 200px; color: #fff; }
 .today-head .cover { position: absolute; inset: 0; }
@@ -344,6 +355,7 @@ textarea { resize: vertical; }
   .doc-list { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 900px) {
+  .card-groups { grid-template-columns: 1fr 1fr; gap: 40px 64px; align-items: start; }
   .signals ul { grid-template-columns: 1fr 1fr; column-gap: 64px; }
   .now { grid-template-columns: 1fr 1fr; gap: 40px 64px; align-items: start; }
   .preview { grid-template-columns: 1fr 1fr; } .preview p { grid-column: 1 / -1; }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, buySignals, byTime, calendar, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
+import { applyChange, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -109,4 +109,11 @@ test("날씨: 최근 예보가 먼저고, 없으면 평년값이라고 표시한
   assert.deepEqual(got.clothes, ["외투와 니트", "우산"]);
   assert.equal(dayWeather({ ...day, title: "도시" }, { climate, weather: [row("2030-02-01", "8")], now: "2030-02-08" }).places[0].old, true);
   assert.equal(dayWeather({ ...day, title: "바다" }, { climate, now: "2030-02-08" }), null);
+});
+
+test("일본어 카드: 일정 제목에 맞는 것만", () => {
+  const phrases = [{ group: "가", cards: [{ ko: "1", match: ["점심"] }, { ko: "2", match: [] }] }, { group: "나", cards: [{ ko: "3", match: ["버스", "점심"] }] }];
+  assert.deepEqual(cardsFor({ title: "점심: 국수" }, phrases).map((c) => c.ko), ["1", "3"]);
+  assert.deepEqual(cardsFor(null, phrases), []);
+  assert.deepEqual(cardsFor({ title: "버스" }, null), []);
 });

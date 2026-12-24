@@ -369,3 +369,8 @@ function clothes(places) {
     warmest - min >= 5 && "지역마다 기온 차이가 커서 벗기 쉽게 겹쳐 입기",
   ].filter(Boolean);
 }
+
+// ---------- 일본어 카드 ----------
+
+export const cardsFor = (item, phrases) =>
+  (phrases ?? []).flatMap((g) => g.cards).filter((c) => (c.match ?? []).some((w) => item?.title?.includes(w)));
