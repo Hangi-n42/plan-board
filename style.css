@@ -123,6 +123,28 @@ a.figure:hover strong { color: var(--red); }
 .weather th, .weather td { padding: 8px 14px 8px 0; text-align: left; border-bottom: 1px solid var(--line); }
 .weather small { display: block; color: var(--dim); }
 
+.quick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px !important; }
+
+/* 여행 중 */
+.today-head { position: relative; display: flex; align-items: flex-end; min-height: 200px; color: #fff; }
+.today-head .cover { position: absolute; inset: 0; }
+.today-head::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0b162255, #0b1622d9); }
+.today-head .hero-text { padding-block: 24px; }
+.today-head h1 { font-size: clamp(30px, 7vw, 44px); }
+.today-head .when { margin: 0; font-weight: 600; }
+.now { display: grid; gap: 32px; padding-top: 24px; }
+.now > section { margin: 0; }
+.ride { padding: 18px 20px 10px; border-radius: 12px; background: var(--soft); }
+.ride > p:first-child { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.ride > strong { display: block; font-size: 44px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; }
+.ride.soon > strong, .ride.soon > p:first-child { color: var(--red); }
+.now-item + .now-item { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.now-item > p:first-child { font-size: 14px; font-weight: 600; color: var(--red); }
+.preview { display: grid; gap: 10px; padding: 14px max(var(--gutter), calc((100% - 1160px) / 2 + var(--gutter))); background: var(--soft); font-size: 14px; }
+.preview > div { display: flex; align-items: center; gap: 14px; }
+.preview input[type=range] { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--red); }
+.preview output { white-space: nowrap; min-width: 50px; font-weight: 700; font-size: 17px; }
+
 /* 목록 */
 .rows { border-top: 1px solid var(--line); }
 .rows li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
@@ -304,6 +326,8 @@ textarea { resize: vertical; }
   .doc-list { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 900px) {
+  .now { grid-template-columns: 1fr 1fr; gap: 40px 64px; align-items: start; }
+  .preview { grid-template-columns: 1fr 1fr; } .preview p { grid-column: 1 / -1; }
   .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: start; }
   .price { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .cell { min-height: 82px; }

@@ -1,10 +1,11 @@
-import { applyChange, blankTrip, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
+import { applyChange, blankTrip, clock, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
 import { $, external, h, icon, photo, sheet, toast } from "./ui.js";
 import { VIEWS } from "./views.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
+const PAGES = [...Object.keys(TABS), "today"]; // 메뉴에 없는 화면까지
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`trip.${k}`)); } catch { return null; } },
@@ -246,7 +247,7 @@ const editing = (page) => [
 
 const route = () => {
   const [, tab = "home", ...rest] = decodeURIComponent(location.hash).split("/");
-  return TABS[tab] ? { tab, arg: rest.join("/") } : { tab: "home", arg: "" };
+  return PAGES.includes(tab) ? { tab, arg: rest.join("/") } : { tab: "home", arg: "" };
 };
 function go(tab, arg = "") {
   const hash = `#/${tab}${arg ? `/${encodeURIComponent(arg)}` : ""}`;
@@ -270,7 +271,7 @@ function render() {
   $("top").replaceChildren(
     h("a", { className: "brand", href: "#/home", "aria-label": "우리 계획 홈" }, h("img", { src: "icon.svg", alt: "", width: 28, height: 28 }), h("span", {}, "우리 계획")),
     h("nav", { "aria-label": "주 메뉴" }, Object.entries(TABS).map(([id, [text, name]]) =>
-      h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": tab === id ? "page" : null }, icon(name), h("span", {}, text)))),
+      h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": (tab === "today" ? "home" : tab) === id ? "page" : null }, icon(name), h("span", {}, text)))),
     h("div", { className: "tools" },
       h("button", { id: "sync", className: sync.bad ? "bad" : "", title: "지금 새로고침", onclick: () => refresh(true) }, icon("refresh-cw"), h("span", {}, sync.text)),
       app.canEdit
@@ -347,6 +348,16 @@ addEventListener("hashchange", () => {
 $("skip").addEventListener("click", (e) => { e.preventDefault(); $("main").focus(); });
 $("dialog").addEventListener("click", (e) => { if (e.target === $("dialog")) $("dialog").close(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+// 여행 중에는 남은 시간이 1분마다 바뀐다.
+let shownAt = clock();
+setInterval(() => {
+  const now = clock();
+  if (document.hidden || !app.gh || now.minute === shownAt.minute) return;
+  const days = app.trip.plans.flatMap((p) => p.days.map((d) => d.date));
+  if (route().tab === "home" && (days.includes(now.date) || now.date !== shownAt.date)) render();
+  shownAt = now;
+}, 5000);
+
 let polledAt = 0;
 setInterval(() => {
   if (document.hidden || Date.now() - polledAt < (app.canEdit ? POLL_MS : VIEW_POLL_MS)) return;

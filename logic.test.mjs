@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, byTime, calendar, Conflict, decodeText, encodeText, dayRoutes, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
+import { applyChange, byTime, calendar, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -71,4 +71,17 @@ test("하루 동선은 기차에서 끊고, 걷는 동네만 걷기로 연다", 
   const r = dayRoutes({ items }, PLACES);
   assert.equal(r.length, 1);
   assert.deepEqual([r[0].count, q(r[0].url, "origin"), q(r[0].url, "travelmode")], [2, "茶屋", "walking"]);
+});
+
+test("오늘: 지금 일정, 빈 시간, 다음에 탈 것", () => {
+  const day = { items: [{ id: "a", time: "08:43~10:58", title: "도시 → 산골 (특급)" }, { id: "b", time: "11:40", title: "점심" }, { id: "c", time: "15:00", title: "산골 → 도시" }, { id: "d", time: "", title: "숙박: 역 앞" }] };
+  const at = (m) => { const s = dayState(day, m); return [s.now?.item.id, s.next?.item.id, s.ride?.item.id]; };
+  assert.deepEqual(at(500), [undefined, "a", "a"]);
+  assert.deepEqual(at(600), ["a", "b", "c"]);
+  assert.deepEqual(at(670), [undefined, "b", "c"]);
+  assert.deepEqual(at(800), ["b", "c", "c"]);
+  assert.deepEqual(at(1200), ["c", undefined, undefined]);
+  assert.equal(dayState(day, 1200).stay.id, "d");
+  assert.deepEqual([duration(23), duration(60), duration(125)], ["23분", "1시간", "2시간 5분"]);
+  assert.deepEqual(clock(new Date("2030-01-01T15:30:00Z")), { date: "2030-01-02", minute: 30 });
 });

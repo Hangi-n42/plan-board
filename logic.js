@@ -289,3 +289,36 @@ export function dayRoutes(day, places) {
   }
   return out;
 }
+
+// ---------- 여행 중 '오늘' ----------
+
+// 지금 날짜와 분. 한국과 일본은 시각이 같다.
+export function clock(now = new Date()) {
+  const [date, time] = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "short" }).format(now).split(" ");
+  return { date, minute: minutes(time) };
+}
+export function minutes(text) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(text ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+export function duration(n) {
+  const h = Math.floor(n / 60), m = n % 60;
+  return [h && `${h}시간`, (m || !h) && `${m}분`].filter(Boolean).join(" ");
+}
+
+// 지금 하는 일, 다음 일, 다음에 탈 것. 끝나는 시각이 적혀 있고 이미 지났으면 지금은 비어 있는 시간이다.
+export function dayState(day, minute) {
+  const list = byTime(day.items ?? []).map((item) => {
+    const [from, to] = (item.time ?? "").split("~");
+    return { item, start: minutes(from), end: minutes(to) };
+  }).filter((x) => x.start !== null);
+  const now = list.filter((x) => x.start <= minute).at(-1);
+  const later = list.filter((x) => x.start > minute);
+  return {
+    now: now && (now.end === null || now.end > minute) ? now : null,
+    next: later[0] ?? null,
+    ride: later.find((x) => isMove(x.item)) ?? null,
+    later,
+    stay: (day.items ?? []).find(isStay) ?? null,
+  };
+}

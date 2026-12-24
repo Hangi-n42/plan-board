@@ -1,5 +1,5 @@
 import {
-  bestSeller, byTime, dayRoutes, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
+  bestSeller, byTime, clock, dayRoutes, dayState, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
   lowHistory, manwon, num, photosForDays, planCost, planDates, priceLevel, settle, today,
 } from "./logic.js";
 import { $, external, h, icon, photo, s, segments } from "./ui.js";
@@ -41,19 +41,21 @@ function home(app, root) {
   if (!f.plan) return root.replaceChildren(h("section", { className: "page" }, h("p", {}, app.loaded ? "아직 일정이 없어요. 일정 초안이 올라오면 여기에 나와요." : "불러오는 중이에요.")));
   const dates = planDates(f.plan), now = today();
   const places = [...new Set(f.plan.days.map((d) => d.stay).filter(Boolean))];
-  const nth = dates && now >= dates.start && now <= dates.end ? f.plan.days.findIndex((d) => d.date === now) : -1;
+  const photos = photosForDays(f.plan.days, extras.photos);
+  if (f.plan.days.some((d) => d.date === now)) {
+    return root.replaceChildren(...onTrip(app, f.plan, clock()), h("div", { className: "page" }, strip(f.plan, photos), weather(extras)));
+  }
   const total = f.totalFor(f.plan);
   const left = trip.decisions.filter((d) => !d.done);
   const booked = trip.bookings.filter((b) => b.status !== "취소");
-  const photos = photosForDays(f.plan.days, extras.photos);
 
   root.replaceChildren(
     h("section", { className: "hero" }, photo(extras.hero, "cover"),
       h("div", { className: "hero-text" },
-        dates && h("p", { className: "count" }, nth >= 0 ? `${nth + 1}일차` : countdown(dates.start, now)),
+        dates && h("p", { className: "count" }, countdown(dates.start, now)),
         h("h1", {}, places.join(", ") || f.plan.name),
         dates && h("p", { className: "when" }, `${dateLabel(dates.start)}부터 ${dateLabel(dates.end)}까지, ${daysBetween(dates.start, dates.end)}박 ${daysBetween(dates.start, dates.end) + 1}일`),
-        h("a", { className: "button light", href: nth >= 0 ? `#/plan/${f.plan.days[nth].id}` : "#/plan" }, nth >= 0 ? "오늘 일정 보기" : "일정 보기", icon("arrow-right"))),
+        h("a", { className: "button light", href: "#/plan" }, "일정 보기", icon("arrow-right"))),
       extras.hero && external(extras.hero.page, `사진 ${extras.hero.author}, ${extras.hero.license}`)),
 
     h("div", { className: "page" },
@@ -63,12 +65,8 @@ function home(app, root) {
         figure("남은 결정", `${left.length}개`, left[0]?.due ? `가장 빠른 기한 ${dateLabel(left.map((d) => d.due).filter(isDate).sort()[0])}` : "기한 없음", "#/todo"),
         figure("100엔", f.rate && `${f.rate.toFixed(1)}원`, extras.rates.length ? `${dateLabel(extras.rates.at(-1).date)} 기준` : "환율 자료 없음")),
 
-      h("section", {}, title("하루하루", link("#/plan", "전체 일정")),
-        h("div", { className: "days-strip" }, f.plan.days.map((d, i) => h("a", { className: "day-card", href: `#/plan/${d.id}` },
-          photo(photos[d.id]),
-          h("span", { className: "day-no" }, `${i + 1}일차 ${dateLabel(d.date)}`),
-          h("strong", {}, d.title),
-          h("small", {}, d.stay ? `${d.stay}에서 숙박` : "집으로"))))),
+      strip(f.plan, photos),
+      h("section", { className: "quick" }, h("a", { className: "button", href: "#/today" }, icon("map-pin"), "여행 중 화면 미리 보기")),
 
       h("div", { className: "two" },
         h("section", {}, title("먼저 정할 것", link("#/todo", "할 일 모두 보기")),
@@ -77,6 +75,72 @@ function home(app, root) {
           h("p", { className: "progress-line" }, `예약 ${booked.filter((b) => b.status === "예약함").length}/${booked.length}개`, bar(booked.filter((b) => b.status === "예약함").length, booked.length))),
         ways(app, f)),
       weather(extras)));
+}
+
+const strip = (p, photos) => h("section", {}, title("하루하루", link("#/plan", "전체 일정")),
+  h("div", { className: "days-strip" }, p.days.map((d, i) => h("a", { className: "day-card", href: `#/plan/${d.id}` },
+    photo(photos[d.id]),
+    h("span", { className: "day-no" }, `${i + 1}일차 ${dateLabel(d.date)}`),
+    h("strong", {}, d.title),
+    h("small", {}, d.stay ? `${d.stay}에서 숙박` : "집으로")))));
+
+// ---------- 여행 중 '오늘' ----------
+
+const hhmm = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+const mapButtons = (item, places) => mapLinks(item, places).map(([text, url]) => {
+  const a = external(url, icon("map-pin"), text);
+  a.className = "button";
+  return a;
+});
+
+function onTrip(app, p, { date, minute }) {
+  const i = p.days.findIndex((d) => d.date === date), day = p.days[i], tomorrow = p.days[i + 1];
+  const places = app.extras.places, s = dayState(day, minute);
+  const line = (label, x) => h("div", { className: "now-item" }, h("p", {}, label),
+    h("h2", {}, x.item.title), x.item.note && h("p", { className: "muted" }, x.item.note),
+    h("div", { className: "map-links" }, mapButtons(x.item, places)));
+  const rest = s.later.filter((x) => x !== s.ride && x !== s.next);
+  const riding = s.now && isMove(s.now.item);
+  return [
+    h("section", { className: "today-head" }, photo(photosForDays(p.days, app.extras.photos)[day.id], "cover"),
+      h("div", { className: "hero-text" }, h("p", { className: "when" }, `${i + 1}일차, ${dateLabel(day.date)} ${hhmm(minute)}`), h("h1", {}, day.title))),
+    h("div", { className: "page now" },
+      s.ride && h("section", { className: `ride ${s.ride.start - minute <= 15 ? "soon" : ""}` },
+        h("p", {}, icon(kindOf(s.ride.item.title)), `${hhmm(s.ride.start)} 출발까지`),
+        h("strong", {}, duration(s.ride.start - minute)),
+        h("h2", {}, s.ride.item.title), s.ride.item.note && h("p", { className: "muted" }, s.ride.item.note),
+        h("div", { className: "map-links" }, mapButtons(s.ride.item, places))),
+      h("section", {},
+        s.now ? line(riding && s.now.end !== null ? `이동 중, ${hhmm(s.now.end)} 도착까지 ${duration(s.now.end - minute)}` : `지금, ${hhmm(s.now.start)}부터`, s.now)
+          : h("div", { className: "now-item" }, h("p", {}, "지금"), h("h2", {}, s.next ? "비어 있는 시간이에요" : "오늘 일정이 끝났어요")),
+        s.next && s.next !== s.ride && line(`다음, ${hhmm(s.next.start)} (${duration(s.next.start - minute)} 뒤)`, s.next),
+        !s.next && s.stay && line("오늘 밤", { item: s.stay })),
+      rest.length > 0 && h("section", {}, title("그다음 일정", link(`#/plan/${day.id}`, "하루 전체")),
+        h("ul", { className: "rows" }, rest.map((x) => h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: day.id }, x.item) },
+          h("span", {}, x.item.title), h("b", {}, hhmm(x.start))))))),
+      !s.later.length && tomorrow && h("section", {}, title(`내일은 ${tomorrow.title}`, link(`#/plan/${tomorrow.id}`, "내일 일정")),
+        h("ul", { className: "rows" }, byTime(tomorrow.items ?? []).slice(0, 3).map((x) => h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: tomorrow.id }, x) },
+          h("span", {}, x.title), h("b", {}, (x.time || "").split("~")[0]))))))),
+  ];
+}
+
+// 여행 전에 날짜와 시각을 골라 미리 본다.
+function preview(app, root) {
+  const p = facts(app).plan, days = (p?.days ?? []).filter((d) => isDate(d.date));
+  if (!days.length) return root.replaceChildren(h("div", { className: "page" }, h("p", {}, "날짜가 정해진 일정이 아직 없어요.")));
+  const { ui } = app;
+  if (!days.some((d) => d.date === ui.previewDate)) ui.previewDate = (days[1] ?? days[0]).date;
+  ui.previewMinute ??= 500;
+  const body = h("div", {});
+  const draw = () => body.replaceChildren(...onTrip(app, p, { date: ui.previewDate, minute: ui.previewMinute }));
+  const time = h("output", {}, hhmm(ui.previewMinute));
+  draw();
+  root.replaceChildren(h("div", { className: "preview" },
+    h("p", {}, "미리 보기예요. 여행 날이 되면 첫 화면이 이렇게 바뀌어요."),
+    h("select", { id: "preview-day", "aria-label": "날짜", onchange: (ev) => { ui.previewDate = ev.target.value; draw(); } },
+      days.map((d) => h("option", { value: d.date, selected: d.date === ui.previewDate }, `${dateLabel(d.date)} ${d.title}`))),
+    h("div", {}, h("input", { id: "preview-time", type: "range", min: 360, max: 1410, step: 10, value: ui.previewMinute, "aria-label": "시각",
+      oninput: (ev) => { ui.previewMinute = Number(ev.target.value); time.textContent = hhmm(ui.previewMinute); draw(); } }), time)), body);
 }
 
 const figure = (label, value, sub, href) => h(href ? "a" : "div", { className: "figure", ...(href && { href }) },
@@ -384,7 +448,7 @@ function article(app, html, from, published) {
   return el;
 }
 
-export const VIEWS = Object.fromEntries(Object.entries({ home, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
+export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
   if (k !== "docs") { root.dataset.view = k; docId++; }
   view(app, root, arg);
 }]));
