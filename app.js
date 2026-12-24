@@ -29,7 +29,7 @@ export const app = {
 let sync = { text: "불러오는 중", bad: false }, saving = 0, extrasAt = 0;
 
 export function explain(e) {
-  if (e.status === 401) return "키가 만료됐거나 잘못됐어요. 새 초대 링크가 필요해요.";
+  if (e.status === 401) return "키가 만료됐거나 잘못됐어요. 키를 다시 복사하거나 새 링크를 받아 주세요.";
   if (e.status === 403) return "권한이 없거나 요청이 너무 많았어요. 잠시 뒤 다시 해 주세요.";
   if (e.status === 404) return "찾지 못했어요. 저장소 이름과 키의 권한을 확인해 주세요.";
   if (e instanceof SyntaxError) return "자료 파일의 형식이 깨졌어요. 깃허브에서 plan/trip.json을 확인해 주세요.";
@@ -42,7 +42,7 @@ function setup(invite, error = "") {
   $("top").hidden = $("foot").hidden = true;
   document.body.className = "setup";
   delete $("main").dataset.view;
-  const invited = Boolean(invite.key);
+  const invited = Boolean(invite.key), known = Boolean(invite.repo); // known: 저장소는 정해졌고 키만 만들면 되는 링크
   const name = h("input", { id: "f-name", name: "name", required: true, maxLength: 20, value: app.me?.name ?? "", autocomplete: "nickname" });
   const repo = h("input", { id: "f-repo", name: "repo", required: true, value: invite.repo, placeholder: "아이디/저장소", autocapitalize: "none", spellcheck: false });
   const key = h("input", { id: "f-key", name: "key", type: "password", required: true, value: invite.key, autocomplete: "off" });
@@ -53,7 +53,9 @@ function setup(invite, error = "") {
     h("h1", {}, "고치기 켜기"),
     h("p", {}, invited
       ? "이름만 적으면 이 기기에서 바로 고칠 수 있어요."
+      : known ? "처음 한 번만 하면 돼요. 끝나면 친구에게 보낼 링크가 바로 나와요."
       : "보기만 할 때는 필요 없어요. 고칠 사람만 저장소와 깃허브 키를 넣어요."),
+    known && !invited && keySteps(invite.repo),
     h("form", { onsubmit: async (ev) => {
       ev.preventDefault();
       button.disabled = true;
@@ -66,13 +68,14 @@ function setup(invite, error = "") {
         app.me = next;
         store.set("me", next);
         start();
+        if (known && !invited) sheet("이제 친구에게 보내세요", inviteBox());
       } catch (e) {
         message.textContent = explain(e);
         button.disabled = false;
       }
     } },
       h("label", { htmlFor: "f-name" }, "내 이름", name),
-      h("label", { hidden: invited }, "저장소", repo),
+      h("label", { hidden: known }, "저장소", repo),
       h("label", { hidden: invited }, "깃허브 키", key),
       message, button,
       h("button", { type: "button", className: "ghost", onclick: start }, "켜지 않고 보기만 하기")),
@@ -228,14 +231,34 @@ function settings() {
       h("p", {}, "이 링크를 열면 누구나 바로 볼 수 있어요. 고칠 수는 없어요."),
       h("button", { className: "main", onclick: (ev) => copy(ev.currentTarget, page) }, icon("link"), "링크 복사")),
     install(),
-    app.canEdit ? editing(page) : h("section", {}, h("h3", {}, "고치기"),
+    app.canEdit ? editing() : h("section", {}, h("h3", {}, "고치기"),
       h("p", {}, "일정을 고칠 사람만 켜면 돼요. 저장소 권한이 있는 깃허브 키가 필요해요."),
       h("button", { onclick: () => { $("dialog").close(); app.gh = null; setup({ repo: "", key: "" }); } }, "고치기 켜기")),
     photos.length > 0 && h("section", {}, h("h3", {}, "사진 출처"),
       h("ul", { className: "credits" }, photos.map((p) => h("li", {}, external(p.page, p.alt), ` · ${p.author} · `, external(p.licenseUrl, p.license))))));
 }
 
-const editing = (page) => [
+// 깃허브에서 키를 만드는 순서. 저장소 고르기와 만들기 버튼만 직접 누르면 된다.
+function keySteps(repo) {
+  const [owner, name] = repo.split("/");
+  const make = external(`https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: "trip-edit", target_name: owner, expires_in: "80", contents: "write" })}`, "깃허브에서 키 만들기", icon("external-link"));
+  make.className = "button";
+  return h("ol", { className: "steps" },
+    h("li", {}, h("p", {}, make)),
+    h("li", {}, "Repository access에서 ", h("b", {}, "Only select repositories"), "를 누르고 ", h("b", {}, name), "만 골라요."),
+    h("li", {}, "맨 아래 ", h("b", {}, "Generate token"), "을 누르고, 나온 키를 복사해요."),
+    h("li", {}, "여기로 돌아와 이름을 적고 키를 붙여 넣어요."));
+}
+
+function inviteBox() {
+  const link = makeInvite(location.origin + location.pathname, app.me.repo, app.me.key);
+  return h("section", {}, h("p", {}, "이 링크에는 키가 들어 있어서 받은 사람도 고칠 수 있어요. 함께 고칠 친구에게만 직접 보내세요."),
+    h("div", { className: "map-links" },
+      navigator.share && h("button", { className: "main", onclick: () => navigator.share({ url: link }).catch(() => {}) }, icon("user-plus"), "친구에게 보내기"),
+      h("button", { onclick: (ev) => copy(ev.currentTarget, link) }, icon("link"), "고칠 수 있는 링크 복사")));
+}
+
+const editing = () => [
   h("section", {}, h("h3", {}, "내 이름"),
     h("form", { className: "inline", onsubmit: (ev) => {
       ev.preventDefault();
@@ -244,9 +267,7 @@ const editing = (page) => [
       toast("이름을 바꿨어요");
       render();
     } }, h("input", { name: "name", value: app.me.name, maxLength: 20, required: true, "aria-label": "내 이름" }), h("button", {}, "바꾸기"))),
-  h("section", {}, h("h3", {}, "함께 고칠 사람"),
-    h("p", {}, "이 링크에는 키가 들어 있어서 받은 사람도 고칠 수 있어요. 함께 고칠 친구에게만 직접 보내세요."),
-    h("button", { onclick: (ev) => copy(ev.currentTarget, makeInvite(page, app.me.repo, app.me.key)) }, icon("user-plus"), "고칠 수 있는 링크 복사")),
+  h("section", {}, h("h3", {}, "함께 고칠 사람"), inviteBox()),
   h("section", {}, h("h3", {}, "원본"),
     h("p", { className: "map-link" }, external(`https://github.com/${app.me.repo}`, "깃허브 저장소 열기"), icon("external-link"))),
   h("section", {}, h("h3", {}, "고치기 끄기"),

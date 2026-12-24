@@ -70,8 +70,10 @@ export class GitHub {
     return res;
   }
 
-  check() {
-    return this.call(`/repos/${this.repo}`);
+  // 읽기만 되는 키를 처음에 걸러 낸다. 어디에도 연결되지 않는 빈 조각을 만들어 보므로 저장소 내용은 그대로다.
+  async check() {
+    await this.call(`/repos/${this.repo}`);
+    await this.call(`/repos/${this.repo}/git/blobs`, { method: "POST", body: JSON.stringify({ content: "" }) });
   }
 
   file(path) {

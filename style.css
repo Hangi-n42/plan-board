@@ -190,6 +190,8 @@ button.text { display: inline; min-height: 0; padding: 0; border: 0; background:
 .dots { display: grid; gap: 6px; padding-left: 18px; list-style: disc; }
 .only + .only { margin-top: 20px; }
 
+.steps { display: grid; gap: 10px; padding-left: 20px; list-style: decimal; text-align: left; }
+
 /* 정산 */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button { min-height: 44px; padding-inline: 14px; }
