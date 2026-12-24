@@ -1,4 +1,4 @@
-import { applyChange, blankTrip, decodeText, encodeText } from "./logic.js";
+import { applyChange, blankTrip, decodeText, encodeText, panelData, parseCsv } from "./logic.js";
 
 const API = "https://api.github.com";
 const FILE = "plan/trip.json";
@@ -7,6 +7,46 @@ export class ApiError extends Error {
   constructor(status) {
     super(`GitHub ${status}`);
     this.status = status;
+  }
+}
+
+// 키 없이 볼 때 쓰는 공개 자료. 이 사이트의 data 폴더에 있고, 비공개 저장소가 골라서 올려 준다.
+export class PublicSite {
+  constructor() {
+    this.files = {};
+  }
+
+  async load(name) {
+    const res = await fetch(`data/${name}.json`, { cache: "no-cache" });
+    if (!res.ok) throw new ApiError(res.status);
+    return res.json();
+  }
+
+  async poll() {
+    const site = await this.load("site");
+    const text = JSON.stringify(site.trip);
+    this.site = site;
+    if (text === this.last) return null;
+    this.last = text;
+    return site.trip;
+  }
+
+  async extras() {
+    return this.site ?? this.load("site");
+  }
+
+  async documents() {
+    return (this.pages ??= await this.load("docs"));
+  }
+
+  async docs() {
+    return Object.keys(await this.documents());
+  }
+
+  async rendered(path) {
+    const html = (await this.documents())[path];
+    if (!html) throw new ApiError(404);
+    return html;
   }
 }
 
@@ -89,6 +129,16 @@ export class GitHub {
     const text = await this.keep(`tree`, async () =>
       (await this.call(`/repos/${this.repo}/git/trees/HEAD?recursive=1`)).text());
     return JSON.parse(text).tree.map((f) => f.path).filter((p) => p.startsWith("docs/") && p.endsWith(".md"));
+  }
+
+  // PublicSite.extras와 같은 모양. 없는 자료는 그 칸만 비워 둔다.
+  async extras() {
+    const read = (path, parse) => this.raw(path).then(parse).catch(() => null);
+    const [config, options, fares, rates, weather, panel, photos] = await Promise.all([
+      read("config.json", JSON.parse), read("data/options.json", JSON.parse), read("data/flights.csv", parseCsv),
+      read("data/exchange.csv", parseCsv), read("data/weather.csv", parseCsv),
+      read("docs/panel/index.html", panelData), read("assets/photos.json", JSON.parse)]);
+    return { config, options, fares, rates, weather, panel, photos };
   }
 
   rendered(path) {

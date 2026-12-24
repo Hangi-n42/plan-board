@@ -1,9 +1,9 @@
-import { applyChange, blankTrip, Conflict, isDate, makeInvite, num, panelData, parseCsv, readInvite } from "./logic.js";
-import { clearCache, GitHub } from "./github.js";
+import { applyChange, blankTrip, Conflict, dateLabel, isDate, makeInvite, num, readInvite } from "./logic.js";
+import { clearCache, GitHub, PublicSite } from "./github.js";
 import { $, external, h, icon, photo, sheet, toast } from "./ui.js";
 import { VIEWS } from "./views.js";
 
-const POLL_MS = 15000, EXTRAS_MS = 5 * 60000;
+const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
 
 const store = {
@@ -18,7 +18,8 @@ export const app = {
   loaded: Boolean(store.get("cache")),
   extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, photos: [], hero: null },
   extrasReady: false,
-  gh: null,
+  gh: null, // 자료를 가져오는 곳. 키가 있으면 GitHub, 없으면 PublicSite
+  get canEdit() { return Boolean(this.me); },
   ui: {},
   save, quickSave, edit, render, explain, go, confirmPlan,
 };
@@ -37,18 +38,19 @@ export function explain(e) {
 function setup(invite, error = "") {
   $("top").hidden = $("foot").hidden = true;
   document.body.className = "setup";
+  delete $("main").dataset.view;
   const invited = Boolean(invite.key);
   const name = h("input", { id: "f-name", name: "name", required: true, maxLength: 20, value: app.me?.name ?? "", autocomplete: "nickname" });
   const repo = h("input", { id: "f-repo", name: "repo", required: true, value: invite.repo, placeholder: "아이디/저장소", autocapitalize: "none", spellcheck: false });
   const key = h("input", { id: "f-key", name: "key", type: "password", required: true, value: invite.key, autocomplete: "off" });
-  const button = h("button", { className: "main" }, "시작하기");
+  const button = h("button", { className: "main" }, "고치기 켜기");
   const message = h("p", { role: "alert", className: "error" }, error);
   $("main").replaceChildren(h("section", { className: "welcome" },
     h("img", { src: "icon.svg", alt: "", width: 72, height: 72 }),
-    h("h1", {}, invited ? "초대받으셨어요" : "우리 계획"),
+    h("h1", {}, "고치기 켜기"),
     h("p", {}, invited
-      ? "이름만 적으면 함께 보고 고칠 수 있어요."
-      : "초대 링크를 받았다면 그 링크로 다시 열어 주세요. 처음 만드는 사람은 저장소와 키를 넣어요."),
+      ? "이름만 적으면 이 기기에서 바로 고칠 수 있어요."
+      : "보기만 할 때는 필요 없어요. 고칠 사람만 저장소와 깃허브 키를 넣어요."),
     h("form", { onsubmit: async (ev) => {
       ev.preventDefault();
       button.disabled = true;
@@ -69,7 +71,8 @@ function setup(invite, error = "") {
       h("label", { htmlFor: "f-name" }, "내 이름", name),
       h("label", { hidden: invited }, "저장소", repo),
       h("label", { hidden: invited }, "깃허브 키", key),
-      message, button),
+      message, button,
+      h("button", { type: "button", className: "ghost", onclick: start }, "켜지 않고 보기만 하기")),
     h("p", { className: "muted" }, "접속 키는 이 기기에만 저장돼요. 공용 기기에서는 쓰지 마세요.")));
 }
 
@@ -112,16 +115,36 @@ function confirmPlan(plan) {
 }
 
 const FIELDS = {
-  item: { title: ["일정", "text", true], time: ["시각 (예: 09:30 또는 09:30~11:00)", "text"], cost: ["1인 비용 (엔)", "number"], note: ["메모", "area"] },
+  item: { title: ["일정", "text", true], time: ["시각 (예: 09:30 또는 09:30~11:00)", "text"], cost: ["1인 비용 (엔)", "number"], note: ["메모 (누구나 볼 수 있어요)", "area"] },
   decisions: { text: ["정할 것", "text", true], due: ["언제까지", "date"] },
-  bookings: { text: ["예약할 것", "text", true], status: ["상태", ["예약 전", "예약함", "취소"]], due: ["언제까지", "date"], note: ["메모", "area"] },
+  bookings: { text: ["예약할 것", "text", true], status: ["상태", ["예약 전", "예약함", "취소"]], due: ["언제까지", "date"], note: ["메모 (공개되지 않아요. 예약번호는 여기에)", "area"] },
   packing: { text: ["준비물", "text", true] },
   expenses: { text: ["내용", "text", true], amount: ["금액", "number", true], currency: ["통화", ["KRW", "JPY"]], paidBy: ["낸 사람", "text"], date: ["날짜", "date"] },
 };
 const TITLES = { item: "일정", decisions: "정할 것", bookings: "예약", packing: "준비물", expenses: "쓴 돈" };
 
+function mapLink(kind, item) {
+  if (kind !== "item" || !item || /→|^숙박|비행기/.test(item.title)) return null;
+  const map = external(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.title.replace(/^[^:]{1,20}:\s*/, ""))}`,
+    icon("map-pin"), "지도에서 찾기", icon("external-link"));
+  map.className = "map-link";
+  return map;
+}
+
+// 보기만 할 때 항목을 누르면 내용을 크게 보여 준다.
+function view(kind, item) {
+  sheet(item.title || item.text,
+    item.time && h("p", {}, item.time.includes("~") ? `${item.time.replace("~", "부터 ")}까지` : item.time),
+    item.due && h("p", {}, `${isDate(item.due) ? dateLabel(item.due) : item.due}까지`),
+    item.status && h("p", {}, item.status),
+    num(item.cost) !== null && h("p", {}, `1인 ${num(item.cost).toLocaleString("ko-KR")}엔`),
+    item.note && h("p", {}, item.note),
+    mapLink(kind, item));
+}
+
 function edit(at, base) {
   const kind = at.list ?? "item", fields = FIELDS[kind], inputs = {};
+  if (!app.canEdit) return view(kind, base);
   const labels = Object.entries(fields).map(([name, [label, type, required]]) => {
     const old = String(base?.[name] ?? (name === "paidBy" ? app.me.name : ""));
     // 날짜·금액 칸에 넣을 수 없는 값("1월 말")은 글자 칸으로 보여 주어 지워지지 않게 한다.
@@ -170,48 +193,55 @@ function edit(at, base) {
     }
   };
   if (base) buttons.append(h("button", { type: "button", className: "danger", onclick: () => submit("delete") }, icon("trash-2"), "지우기"));
-  const map = kind === "item" && base && !/→|^숙박|비행기/.test(base.title)
-    ? external(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(base.title.replace(/^[^:]{1,20}:\s*/, ""))}`,
-      icon("map-pin"), "지도에서 찾기", icon("external-link")) : null;
-  if (map) map.className = "map-link";
   sheet(`${TITLES[kind]} ${base ? "고치기" : "추가"}`,
-    h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, map, notice, buttons));
+    h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, mapLink(kind, base), notice, buttons));
 }
 const listOf = (at) => at.list ? app.trip[at.list] : app.trip.plans.find((p) => p.id === at.plan)?.days.find((d) => d.id === at.day)?.items;
 
 // ---------- 설정 ----------
 
-function settings() {
-  const { photos } = app.extras;
-  sheet("함께 쓰기와 설정",
-    h("section", {}, h("h3", {}, "친구 초대"),
-      h("p", {}, "이 링크를 가진 사람은 누구나 계획을 보고 고칠 수 있어요. 친구에게 직접 보내고 단체방에는 올리지 마세요."),
-      h("button", { className: "main", onclick: async (ev) => {
-        const button = ev.currentTarget;
-        const link = makeInvite(location.origin + location.pathname, app.me.repo, app.me.key);
-        try { await navigator.clipboard.writeText(link); button.replaceChildren(icon("check"), "복사했어요"); }
-        catch { button.replaceWith(h("input", { readOnly: true, value: link, "aria-label": "초대 링크" })); }
-      } }, icon("user-plus"), "초대 링크 복사")),
-    h("section", {}, h("h3", {}, "내 이름"),
-      h("form", { className: "inline", onsubmit: (ev) => {
-        ev.preventDefault();
-        app.me = { ...app.me, name: ev.target.elements.name.value.trim() || app.me.name };
-        store.set("me", app.me);
-        toast("이름을 바꿨어요");
-        render();
-      } }, h("input", { name: "name", value: app.me.name, maxLength: 20, required: true, "aria-label": "내 이름" }), h("button", {}, "바꾸기"))),
-    h("section", {}, h("h3", {}, "원본"),
-      h("p", { className: "map-link" }, external(`https://github.com/${app.me.repo}`, "깃허브 저장소 열기"), icon("external-link"))),
-    photos.length > 0 && h("section", {}, h("h3", {}, "사진 출처"),
-      h("ul", { className: "credits" }, photos.map((p) => h("li", {}, external(p.page, p.alt), ` · ${p.author} · `, external(p.licenseUrl, p.license))))),
-    h("section", {}, h("h3", {}, "이 기기에서 나가기"),
-      h("p", {}, "이 기기에 저장된 키와 내용을 지워요. 깃허브에 있는 계획은 그대로예요."),
-      h("button", { className: "danger", onclick: async () => {
-        store.drop("me"); store.drop("cache");
-        await clearCache();
-        location.reload();
-      } }, "키와 저장된 내용 지우기")));
+async function copy(button, link) {
+  try { await navigator.clipboard.writeText(link); button.replaceChildren(icon("check"), "복사했어요"); }
+  catch { button.replaceWith(h("input", { readOnly: true, value: link, "aria-label": "링크" })); }
 }
+
+function leave() {
+  store.drop("me");
+  store.drop("cache");
+  return clearCache();
+}
+
+function settings() {
+  const { photos } = app.extras, page = location.origin + location.pathname;
+  sheet("공유와 설정",
+    h("section", {}, h("h3", {}, "링크 보내기"),
+      h("p", {}, "이 링크를 열면 누구나 바로 볼 수 있어요. 고칠 수는 없어요."),
+      h("button", { className: "main", onclick: (ev) => copy(ev.currentTarget, page) }, icon("link"), "링크 복사")),
+    app.canEdit ? editing(page) : h("section", {}, h("h3", {}, "고치기"),
+      h("p", {}, "일정을 고칠 사람만 켜면 돼요. 저장소 권한이 있는 깃허브 키가 필요해요."),
+      h("button", { onclick: () => { $("dialog").close(); app.gh = null; setup({ repo: "", key: "" }); } }, "고치기 켜기")),
+    photos.length > 0 && h("section", {}, h("h3", {}, "사진 출처"),
+      h("ul", { className: "credits" }, photos.map((p) => h("li", {}, external(p.page, p.alt), ` · ${p.author} · `, external(p.licenseUrl, p.license))))));
+}
+
+const editing = (page) => [
+  h("section", {}, h("h3", {}, "내 이름"),
+    h("form", { className: "inline", onsubmit: (ev) => {
+      ev.preventDefault();
+      app.me = { ...app.me, name: ev.target.elements.name.value.trim() || app.me.name };
+      store.set("me", app.me);
+      toast("이름을 바꿨어요");
+      render();
+    } }, h("input", { name: "name", value: app.me.name, maxLength: 20, required: true, "aria-label": "내 이름" }), h("button", {}, "바꾸기"))),
+  h("section", {}, h("h3", {}, "함께 고칠 사람"),
+    h("p", {}, "이 링크에는 키가 들어 있어서 받은 사람도 고칠 수 있어요. 함께 고칠 친구에게만 직접 보내세요."),
+    h("button", { onclick: (ev) => copy(ev.currentTarget, makeInvite(page, app.me.repo, app.me.key)) }, icon("user-plus"), "고칠 수 있는 링크 복사")),
+  h("section", {}, h("h3", {}, "원본"),
+    h("p", { className: "map-link" }, external(`https://github.com/${app.me.repo}`, "깃허브 저장소 열기"), icon("external-link"))),
+  h("section", {}, h("h3", {}, "고치기 끄기"),
+    h("p", {}, "이 기기에 저장된 키를 지우고 보기만 해요."),
+    h("button", { className: "danger", onclick: async () => { await leave(); location.reload(); } }, "키 지우기")),
+];
 
 // ---------- 뼈대 ----------
 
@@ -235,7 +265,7 @@ function setSync(text, bad = false) {
 function render() {
   if (!app.gh) return;
   const { tab, arg } = route();
-  document.body.className = `tab-${tab}`;
+  document.body.className = `tab-${tab} ${app.canEdit ? "" : "viewing"}`;
   const focus = document.activeElement?.id;
   $("top").hidden = false;
   $("top").replaceChildren(
@@ -244,11 +274,13 @@ function render() {
       h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": tab === id ? "page" : null }, icon(name), h("span", {}, text)))),
     h("div", { className: "tools" },
       h("button", { id: "sync", className: sync.bad ? "bad" : "", title: "지금 새로고침", onclick: () => refresh(true) }, icon("refresh-cw"), h("span", {}, sync.text)),
-      h("button", { id: "me", className: "avatar", "aria-label": "함께 쓰기와 설정", onclick: settings }, [...app.me.name][0] ?? "나")));
+      app.canEdit
+        ? h("button", { id: "me", className: "avatar", "aria-label": "공유와 설정", onclick: settings }, [...app.me.name][0] ?? "나")
+        : h("button", { id: "me", className: "share", "aria-label": "공유와 설정", onclick: settings }, icon("link"), "공유")));
   VIEWS[tab](app, $("main"), arg);
   const { photos } = app.extras;
   $("foot").hidden = false;
-  $("foot").replaceChildren(h("p", {}, "고친 내용은 비공개 깃허브 저장소에 바로 저장돼요."),
+  $("foot").replaceChildren(h("p", {}, app.canEdit ? "고친 내용은 깃허브에 바로 저장되고, 공개 화면에는 몇 분 뒤에 나와요." : app.extras.updated && `${app.extras.updated} 기준`),
     photos.length > 0 && h("button", { className: "ghost", onclick: settings }, "사진 출처와 설정"));
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
@@ -257,24 +289,17 @@ function render() {
 
 async function loadExtras() {
   extrasAt = Date.now();
-  const gh = app.gh, x = app.extras;
-  const before = JSON.stringify(x);
-  const read = async (path, use) => {
-    try { use(await gh.raw(path)); } catch { /* 없는 자료는 그 칸만 비워 둔다 */ }
-  };
-  await Promise.all([
-    read("config.json", (t) => { x.config = JSON.parse(t); }),
-    read("data/options.json", (t) => { x.options = JSON.parse(t); }),
-    read("data/flights.csv", (t) => { x.fares = parseCsv(t); }),
-    read("data/exchange.csv", (t) => { x.rates = parseCsv(t); }),
-    read("data/weather.csv", (t) => { x.weather = parseCsv(t); }),
-    read("docs/panel/index.html", (t) => { x.panel = panelData(t); }),
-    read("assets/photos.json", (t) => {
-      const p = JSON.parse(t);
-      x.photos = p.photos.filter((v) => /^https:\/\/live\.staticflickr\.com\//.test(v.url));
-      x.hero = x.photos.find((v) => v.id === p.hero) ?? null;
-    }),
-  ]);
+  const x = app.extras, before = JSON.stringify(x);
+  try {
+    const got = await app.gh.extras();
+    // 이번에 못 받은 자료는 전에 받은 것을 그대로 둔다.
+    for (const k of ["config", "options", "fares", "rates", "weather", "panel"]) if (got[k]) x[k] = got[k];
+    if (got.photos) {
+      x.photos = got.photos.photos.filter((v) => /^https:\/\/live\.staticflickr\.com\//.test(v.url));
+      x.hero = x.photos.find((v) => v.id === got.photos.hero) ?? null;
+    }
+    x.updated = got.updated ?? "";
+  } catch { /* 다음 차례에 다시 받는다 */ }
   const first = !app.extrasReady;
   app.extrasReady = true;
   if (first || JSON.stringify(x) !== before) render();
@@ -294,7 +319,12 @@ async function refresh(force = false) {
     if (latest || first) render();
     setSync("최신");
   } catch (e) {
-    if (e.status === 401) { app.gh = null; return setup({ repo: app.me.repo, key: "" }, explain(e)); }
+    if (e.status === 401 && app.me) {
+      await leave();
+      app.me = null;
+      toast("키가 만료됐거나 지워져서 보기만 할 수 있어요");
+      return start();
+    }
     setSync(e instanceof SyntaxError ? "파일 오류" : "오프라인", true);
     if (!app.loaded) $("main").replaceChildren(h("section", { className: "page" }, h("p", { role: "alert" }, explain(e)),
       h("button", { onclick: () => refresh(true) }, "다시 시도")));
@@ -302,7 +332,7 @@ async function refresh(force = false) {
 }
 
 function start() {
-  app.gh = new GitHub(app.me.repo, app.me.key);
+  app.gh = app.me ? new GitHub(app.me.repo, app.me.key) : new PublicSite();
   if (!location.hash.startsWith("#/")) history.replaceState(null, "", "#/home");
   render();
   refresh(true);
@@ -310,7 +340,7 @@ function start() {
 
 addEventListener("hashchange", () => {
   const invite = readInvite(location.hash);
-  if (invite.key) { history.replaceState(null, "", location.pathname); app.gh = null; return setup(invite); }
+  if (invite.repo) { history.replaceState(null, "", location.pathname); app.gh = null; return setup(invite); }
   if (!app.gh) return;
   render();
   scrollTo(0, 0);
@@ -318,10 +348,15 @@ addEventListener("hashchange", () => {
 $("skip").addEventListener("click", (e) => { e.preventDefault(); $("main").focus(); });
 $("dialog").addEventListener("click", (e) => { if (e.target === $("dialog")) $("dialog").close(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+let polledAt = 0;
+setInterval(() => {
+  if (document.hidden || Date.now() - polledAt < (app.canEdit ? POLL_MS : VIEW_POLL_MS)) return;
+  polledAt = Date.now();
+  refresh();
+}, POLL_MS);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 const invite = location.hash.startsWith("#/") ? { repo: "", key: "" } : readInvite(location.hash);
 if (location.hash && !location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname); // 주소창과 방문 기록에서 키를 지운다
-if (invite.key || !app.me) setup(invite);
+if (invite.repo) setup(invite);
 else start();

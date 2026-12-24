@@ -1,5 +1,5 @@
-// 인터넷이 약해도 화면이 열리게 한다. 깃허브 자료와 사진 요청에는 손대지 않는다.
-const SHELL = "trip-shell-v2";
+// 인터넷이 약해도 화면이 열리게 한다. 깃허브 API와 사진 요청에는 손대지 않는다.
+const SHELL = "trip-shell-v3";
 const FILES = ["./", "style.css", "app.js", "views.js", "ui.js", "logic.js", "github.js", "fonts/pretendard.css", "icon.svg"];
 
 self.addEventListener("install", (e) => {

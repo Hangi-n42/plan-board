@@ -61,6 +61,12 @@ button.danger { color: var(--red); }
 #sync .icon { width: 15px; height: 15px; }
 #sync.bad { color: var(--red); }
 .avatar { width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--deep); color: #fff; }
+.share { min-height: 40px; padding: 4px 14px; font-size: 14px; }
+.share .icon { width: 16px; height: 16px; }
+.viewing .status:disabled { opacity: 1; border: 0; padding-right: 0; }
+.viewing .status.ok { background: none; color: var(--good); }
+.viewing .tick { cursor: default; }
+.viewing .day-foot { justify-content: flex-end; padding-top: 12px; }
 .avatar:hover { background: var(--deep); filter: brightness(1.2); }
 
 .page { max-width: 1160px; margin-inline: auto; padding: 32px var(--gutter) 56px; }

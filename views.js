@@ -137,7 +137,7 @@ function plan(app, root, arg) {
         h("div", {}, h("dt", {}, `현지 ${yen(planCost(p))}`), h("dd", {}, f.rate ? won(planCost(p) * f.rate / 100) : "-")),
         h("div", { className: "all" }, h("dt", {}, "1인 합계"), h("dd", {}, total ? won(total.sum) : "-"))),
       active ? h("p", { className: "chosen" }, icon("check"), "지금 기준으로 삼은 안")
-        : h("button", { onclick: () => app.confirmPlan(p) }, "이 안으로 정하기"),
+        : app.canEdit && h("button", { onclick: () => app.confirmPlan(p) }, "이 안으로 정하기"),
       h("nav", { className: "day-nav", "aria-label": "날짜로 이동" }, p.days.map((d, i) =>
         h("button", { onclick: () => jump(d.id) }, h("b", {}, isDate(d.date) ? dateLabel(d.date) : `${i + 1}일차`), h("span", {}, d.title))))),
     h("div", { className: "days" }, p.days.map((d, i) => h("section", { className: "day", id: `day-${d.id}`, "aria-label": `${i + 1}일차 ${d.title}` },
@@ -152,7 +152,7 @@ function plan(app, root, arg) {
           num(item.cost) !== null && h("span", { className: "cost" }, yen(num(item.cost)))));
       })),
       h("div", { className: "day-foot" },
-        h("button", { className: "ghost", onclick: () => app.edit({ plan: p.id, day: d.id }, null) }, icon("plus"), "일정 추가"),
+        app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ plan: p.id, day: d.id }, null) }, icon("plus"), "일정 추가"),
         h("span", {}, `이날 1인 ${yen(dayCost(d))}`)))))));
   if (arg && ui.jumped !== arg) { ui.jumped = arg; requestAnimationFrame(() => jump(arg)); }
   if (!arg) ui.jumped = "";
@@ -167,14 +167,14 @@ function decision(app, d) {
 }
 function check(app, at, x, extra) {
   return h("li", { className: x.done ? "done" : "" },
-    h("label", { className: "tick" }, h("input", { type: "checkbox", checked: Boolean(x.done), "aria-label": `${x.text} 완료`, onchange: (ev) =>
+    h("label", { className: "tick" }, h("input", { type: "checkbox", checked: Boolean(x.done), disabled: !app.canEdit, "aria-label": `${x.text} 완료`, onchange: (ev) =>
       app.quickSave({ action: "save", at, base: x, item: { ...x, done: ev.target.checked } }, `${x.text} ${ev.target.checked ? "완료" : "완료 취소"}`) })),
     h("button", { onclick: () => app.edit(at, x) }, h("span", {}, x.text), extra));
 }
 
 function todo(app, root) {
   const { trip } = app;
-  const add = (list, text) => h("button", { className: "add", onclick: () => app.edit({ list }, null) }, icon("plus"), text);
+  const add = (list, text) => app.canEdit && h("button", { className: "add", onclick: () => app.edit({ list }, null) }, icon("plus"), text);
   const undone = trip.decisions.filter((d) => !d.done), packed = trip.packing.filter((x) => x.done).length;
   const live = trip.bookings.filter((b) => b.status !== "취소"), booked = live.filter((b) => b.status === "예약함").length;
   const head = (name, n, all) => h("div", { className: "section-title" }, h("h2", {}, name), all > 0 && h("span", { className: "tally" }, `${n}/${all}`, bar(n, all)));
@@ -187,7 +187,7 @@ function todo(app, root) {
         h("section", {}, head("예약", booked, live.length),
           h("ul", { className: "rows" }, trip.bookings.map((b) => h("li", { className: b.status === "취소" ? "done" : "" },
             h("button", { onclick: () => app.edit({ list: "bookings" }, b) }, h("span", {}, b.text, (b.due || b.note) && h("small", {}, [isDate(b.due) ? `${dateLabel(b.due)}까지` : b.due, b.note].filter(Boolean).join(". ")))),
-            h("button", { className: `status ${b.status === "예약함" ? "ok" : ""}`, disabled: !next[b.status], "aria-label": `${b.text} ${b.status}, 눌러서 바꾸기`,
+            h("button", { className: `status ${b.status === "예약함" ? "ok" : ""}`, disabled: !next[b.status] || !app.canEdit, "aria-label": `${b.text} ${b.status}, 눌러서 바꾸기`,
               onclick: () => app.quickSave({ action: "save", at: { list: "bookings" }, base: b, item: { ...b, status: next[b.status] } }, `${b.text} ${next[b.status]}`) },
               b.status === "예약함" && icon("check"), b.status)))), add("bookings", "예약 추가"))),
       h("div", {},
@@ -197,6 +197,7 @@ function todo(app, root) {
 }
 
 function spending(app, add) {
+  if (!app.canEdit) return null; // 쓴 돈은 공개하지 않는다
   const list = app.trip.expenses;
   return h("section", {}, h("div", { className: "section-title" }, h("h2", {}, "쓴 돈")),
     Object.entries(settle(list)).map(([c, x]) => h("div", { className: "settle" },
@@ -304,7 +305,7 @@ async function load(app, box, make) {
   box.replaceChildren(h("div", { className: "skeleton", role: "status", "aria-label": "불러오는 중" }, h("i"), h("i"), h("i")));
   try {
     const nodes = await make();
-    if (id === docId) box.replaceChildren(...nodes);
+    if (id === docId) box.replaceChildren(...nodes.filter(Boolean));
   } catch (e) {
     if (id === docId) box.replaceChildren(h("p", { role: "alert" }, app.explain(e)), h("button", { onclick: () => { app.ui.docKey = ""; app.render(); } }, "다시 시도"));
   }
@@ -324,8 +325,8 @@ function docs(app, root, path) {
     path ? h("a", { className: "back", href: "#/docs" }, icon("chevron-left"), "문서 목록") : h("h1", {}, "문서"), box));
   root.dataset.view = `docs:${key}`;
   if (path) {
-    return load(app, box, async () => [article(app, await app.gh.rendered(path), path),
-      h("p", { className: "doc-foot" }, external(`https://github.com/${app.me.repo}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`, "깃허브에서 열기", icon("external-link")))]);
+    return load(app, box, async () => [article(app, await app.gh.rendered(path), path, app.canEdit ? [] : await app.gh.docs()),
+      app.canEdit && h("p", { className: "doc-foot" }, external(`https://github.com/${app.me.repo}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`, "깃허브에서 열기", icon("external-link")))]);
   }
   load(app, box, async () => {
     const all = (await app.gh.docs()).sort((a, b) => docKind(a) - docKind(b) || a.localeCompare(b, "ko"));
@@ -337,7 +338,7 @@ function docs(app, root, path) {
 }
 
 // 깃허브가 안전하게 걸러 준 HTML만 넣는다. 스크립트 실행은 index.html의 보안 정책(CSP)이 한 번 더 막는다.
-function article(app, html, from) {
+function article(app, html, from, published) {
   const el = h("article", { className: "doc" });
   el.innerHTML = html;
   el.querySelectorAll('[lang="mermaid"], .highlight-source-mermaid, section.js-render-needs-enrichment, .anchor').forEach((x) => x.remove());
@@ -355,6 +356,7 @@ function article(app, html, from) {
     }
     if (!/^https?:/.test(href)) {
       const path = decodeURIComponent(new URL(href, `https://x/${encodeURI(from)}`).pathname.slice(1));
+      if (!app.canEdit && !published.includes(path)) { a.replaceWith(...a.childNodes); return; } // 공개하지 않은 파일
       if (path.endsWith(".md")) { a.href = `#/docs/${encodeURIComponent(path)}`; return; }
       a.href = `https://github.com/${app.me.repo}/blob/HEAD/${path}`;
     }

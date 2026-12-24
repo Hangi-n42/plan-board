@@ -59,6 +59,6 @@ export function sheet(title, ...children) {
   dialog.replaceChildren(
     h("div", { className: "sheet-head" }, h("h2", { id: "dialog-title" }, title),
       h("button", { type: "button", className: "ghost", "aria-label": "닫기", onclick: () => dialog.close() }, "닫기")),
-    ...children.flat());
+    ...children.flat(2).filter(Boolean));
   if (!dialog.open) dialog.showModal();
 }
