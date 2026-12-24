@@ -1,12 +1,13 @@
-import { applyChange, blankTrip, clock, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
+import { applyChange, blankTrip, clock, Conflict, dateLabel, FOR_OTHER, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
-import { $, external, h, icon, photo, sheet, toast } from "./ui.js";
+import { $, external, h, icon, isApple, photo, sheet, toast } from "./ui.js";
 import { cardsBlock } from "./cards.js";
+import { planB } from "./food.js";
 import { VIEWS } from "./views.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
-const PAGES = [...Object.keys(TABS), "today", "cards"]; // 메뉴에 없는 화면까지
+const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money"]; // 메뉴에 없는 화면까지
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`trip.${k}`)); } catch { return null; } },
@@ -18,12 +19,12 @@ export const app = {
   me: store.get("me"),
   trip: store.get("cache") ?? blankTrip(),
   loaded: Boolean(store.get("cache")),
-  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, photos: [], hero: null },
+  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, restaurants: null, backups: null, compare: null, deadlines: [], photos: [], hero: null },
   extrasReady: false,
   gh: null, // 자료를 가져오는 곳. 키가 있으면 GitHub, 없으면 PublicSite
   get canEdit() { return Boolean(this.me); },
   ui: {},
-  save, quickSave, edit, render, explain, go, confirmPlan,
+  save, quickSave, edit, render, explain, go, confirmPlan, settings,
 };
 let sync = { text: "불러오는 중", bad: false }, saving = 0, extrasAt = 0;
 
@@ -122,7 +123,7 @@ const FIELDS = {
   bookings: { text: ["예약할 것", "text", true], status: ["상태", ["예약 전", "예약함", "취소"]], due: ["언제까지", "date"], note: ["메모 (공개되지 않아요. 예약번호는 여기에)", "area"] },
   packing: { text: ["준비물", "text", true] },
   targets: { text: ["무엇의 목표 가격인지 (도시 이름이 들어가야 해요)", "text", true], amount: ["1인 목표 가격 (원)", "number", true], note: ["메모 (누구나 볼 수 있어요)", "area"] },
-  expenses: { text: ["내용", "text", true], amount: ["금액", "number", true], currency: ["통화", ["KRW", "JPY"]], paidBy: ["낸 사람", "text"], date: ["날짜", "date"] },
+  expenses: { text: ["내용", "text", true], amount: ["금액", "number", true], currency: ["통화", ["KRW", "JPY"]], paidBy: ["낸 사람", "text"], split: ["나누는 방법", ["반반", FOR_OTHER]], date: ["날짜", "date"] },
 };
 const TITLES = { item: "일정", decisions: "정할 것", bookings: "예약", packing: "준비물", expenses: "쓴 돈", targets: "목표 가격" };
 
@@ -133,6 +134,8 @@ const maps = (kind, item) => kind === "item" && item ? h("div", { className: "ma
     return a;
   })) : null;
 
+const dateOf = (item) => app.trip.plans.flatMap((p) => p.days).find((d) => d.items?.some((i) => i.id === item.id))?.date;
+
 // 보기만 할 때 항목을 누르면 내용을 크게 보여 준다.
 function view(kind, item) {
   sheet(item.title || item.text,
@@ -142,14 +145,16 @@ function view(kind, item) {
     num(item.cost) !== null && h("p", {}, `1인 ${num(item.cost).toLocaleString("ko-KR")}엔`),
     item.note && h("p", {}, item.note),
     maps(kind, item),
+    kind === "item" && planB(item, dateOf(item), app.extras),
     kind === "item" && cardsBlock(item, app.extras.phrases));
 }
 
-function edit(at, base) {
+// draft: 미리 채워 둘 값. 저장하기 전까지는 원래 항목이 그대로다.
+function edit(at, base, draft) {
   const kind = at.list ?? "item", fields = FIELDS[kind], inputs = {};
   if (!app.canEdit) return view(kind, base);
   const labels = Object.entries(fields).map(([name, [label, type, required]]) => {
-    const old = String(base?.[name] ?? (name === "paidBy" ? app.me.name : ""));
+    const old = String(draft?.[name] ?? base?.[name] ?? (name === "paidBy" ? app.me.name : ""));
     // 날짜·금액 칸에 넣을 수 없는 값("1월 말")은 글자 칸으로 보여 주어 지워지지 않게 한다.
     const fits = type === "date" ? isDate(old) : type === "number" ? num(old) !== null && !old.includes(",") : true;
     const el = Array.isArray(type)
@@ -198,6 +203,7 @@ function edit(at, base) {
   if (base) buttons.append(h("button", { type: "button", className: "danger", onclick: () => submit("delete") }, icon("trash-2"), "지우기"));
   sheet(`${TITLES[kind]} ${base ? "고치기" : "추가"}`,
     h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, maps(kind, base), notice, buttons),
+    kind === "item" && base && planB(base, dateOf(base), app.extras),
     kind === "item" && cardsBlock(base, app.extras.phrases));
 }
 const listOf = (at) => at.list ? app.trip[at.list] : app.trip.plans.find((p) => p.id === at.plan)?.days.find((d) => d.id === at.day)?.items;
@@ -298,7 +304,7 @@ async function loadExtras() {
   try {
     const got = await app.gh.extras();
     // 이번에 못 받은 자료는 전에 받은 것을 그대로 둔다.
-    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases"]) if (got[k]) x[k] = got[k];
+    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases", "restaurants", "backups", "compare", "deadlines"]) if (got[k]) x[k] = got[k];
     if (got.photos) {
       x.photos = got.photos.photos.filter((v) => /^https:\/\/live\.staticflickr\.com\//.test(v.url));
       x.hero = x.photos.find((v) => v.id === got.photos.hero) ?? null;
@@ -404,7 +410,7 @@ addEventListener("appinstalled", () => { installer = null; toast("홈 화면에 
 
 function install() {
   if (matchMedia("(display-mode: standalone)").matches) return null;
-  const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const apple = isApple();
   return h("section", {}, h("h3", {}, "홈 화면에 추가"),
     h("p", {}, "앱처럼 열리고 인터넷이 없어도 볼 수 있어요. 떠나기 전날 한 번 열어 두면 그때 내용이 저장돼요."),
     installer ? h("button", { onclick: async () => { const e = installer; installer = null; $("dialog").close(); await e.prompt(); } }, icon("plus"), "홈 화면에 추가")

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
+import { applyChange, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -28,10 +28,39 @@ test("시각순으로 놓고, 시각 없는 항목은 앞 항목을 따라간다
   assert.deepEqual(byTime(list).map((x) => x.id), ["이름", "늦음", "숙박"]);
 });
 
-test("정산은 통화별로 하고, 낸 사람을 모르면 계산하지 않는다", () => {
-  const r = settle([{ amount: "9,000", currency: "JPY", paidBy: "가" }, { amount: "2000", currency: "JPY", paidBy: "나" }, { amount: "100", currency: "KRW" }]);
-  assert.deepEqual(r.JPY.owe, { to: "가", from: "나", amount: 3500 });
-  assert.equal(r.KRW.owe, undefined);
+test("정산: 엔화는 원화로 바꾸고, 상대 몫은 전부 돌려받고, 모르는 것은 뺀다", () => {
+  const r = settle([{ amount: "10,000", currency: "JPY", paidBy: "가", rate: "800" }, { amount: "1000", currency: "JPY", paidBy: "나" }, { amount: "5000", currency: "KRW", paidBy: "나", split: FOR_OTHER }, { amount: "100", currency: "KRW" }], 1000);
+  assert.equal(r.total, 95000);
+  assert.deepEqual(r.owe, { to: "가", from: "나", amount: 30000 });
+  assert.equal(r.skipped.length, 1);
+  assert.equal(settle([{ amount: "10", currency: "JPY", paidBy: "가" }], null).skipped.length, 1);
+  assert.equal(settle([1, 2, 3].map((n) => ({ amount: "9", currency: "KRW", paidBy: `${n}` }))).owe, null);
+  assert.equal(settle([]).total, 0);
+});
+
+test("쉬는 날: 요일, 공휴일, 몇째 주, 정해진 날", () => {
+  const on = (p, d) => openOn(p, d, ["2030-01-01"]); // 화요일이자 공휴일
+  assert.equal(on({ closedDays: [2] }, "2030-01-08"), "closed");
+  assert.equal(on({ closedDays: [2], openHolidays: true }, "2030-01-01"), "open");
+  assert.equal(on({ closedHolidays: true }, "2030-01-01"), "closed");
+  assert.equal(on({ closedNth: [[3, 1]] }, "2030-01-21"), "closed");
+  assert.equal(on({ closedNth: [[3, 1]] }, "2030-01-28"), "open");
+  assert.equal(on({ closedDays: [1], openDates: ["2030-01-07"] }, "2030-01-07"), "open");
+  assert.equal(on({ irregular: true }, "2030-01-07"), "unknown");
+  assert.equal(on({}, ""), "unknown");
+});
+
+test("플랜 B: 같은 끼니의 후보 중 쉬는 곳은 빼고, 투표는 이름이 없어도 센다", () => {
+  const restaurants = { holidays: [], polls: [{ id: "p", options: [{ id: "a", name: "가", match: ["가게"] }, { id: "b", name: "나", closedDays: [1] }, { id: "c", name: "다" }] }] };
+  const backups = { plans: [{ match: ["가게"], to: "숙소" }, { match: ["버스"], to: "열차" }] };
+  assert.deepEqual(backupsFor({ title: "점심: 가게" }, "2030-01-07", { restaurants, backups }).map((x) => x.to), ["숙소", "다"]);
+  assert.deepEqual(tally([{ poll: "p", option: "a", count: 2 }, { poll: "p", option: "c", by: "나" }, { poll: "q", option: "a" }], "p"), { a: { count: 2, by: [] }, c: { count: 1, by: ["나"] } });
+});
+
+test("일정 비교: 한쪽에만 있는 곳", () => {
+  const p = (...titles) => ({ days: [{ stay: "가", items: titles.map((title) => ({ title })) }] });
+  assert.deepEqual(onlyIn(p("성", "점심: 국수", "가 → 나 버스", "숙박: 가"), [p("점심: 국수")]), ["성"]);
+  assert.deepEqual(nightsByPlace(p()), { 가: 1 });
 });
 
 test("달력은 돌아오는 날이 기간 안인 출발일만 가격을 붙인다", () => {

@@ -1,15 +1,12 @@
 import {
   bestSeller, buySignals, byTime, cardsFor, clock, dayRoutes, dayState, dayWeather, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
-  lowHistory, manwon, num, photosForDays, planCost, planDates, priceLevel, settle, today,
+  lowHistory, manwon, num, openState, photosForDays, planCost, planDates, priceLevel, today,
 } from "./logic.js";
 import { cardRows } from "./cards.js";
-import { $, external, h, icon, photo, s, segments } from "./ui.js";
-
-const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
-const yen = (n) => `${Math.round(n).toLocaleString("ko-KR")}엔`;
-const money = (n, currency) => (num(n) === null ? String(n) : currency === "JPY" ? yen(num(n)) : won(num(n)));
-const title = (text, more) => h("div", { className: "section-title" }, h("h2", {}, text), more);
-const link = (href, text) => h("a", { href, className: "more" }, text, icon("chevron-right"));
+import { compare } from "./compare.js";
+import { food, planB } from "./food.js";
+import { money } from "./money.js";
+import { $, external, h, icon, isApple, link, photo, s, segments, title, won, yen } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
 
@@ -69,6 +66,8 @@ function home(app, root) {
       signals(app, f),
       strip(f.plan, photos),
       h("section", { className: "quick" }, h("a", { className: "button", href: "#/today" }, icon("map-pin"), "여행 중 화면 미리 보기"),
+        trip.plans.length > 1 && h("a", { className: "button", href: "#/compare" }, icon("list-checks"), "일정 비교"),
+        h("a", { className: "button", href: "#/food" }, icon("utensils"), "식당 고르기"),
         h("a", { className: "button", href: "#/cards" }, icon("message"), "점원에게 보여 줄 일본어")),
 
       h("div", { className: "two" },
@@ -136,7 +135,7 @@ function onTrip(app, p, { date, minute }) {
   const places = app.extras.places, s = dayState(day, minute);
   const line = (label, x) => h("div", { className: "now-item" }, h("p", {}, label),
     h("h2", {}, x.item.title), x.item.note && h("p", { className: "muted" }, x.item.note),
-    h("div", { className: "map-links" }, mapButtons(x.item, places)));
+    h("div", { className: "map-links" }, mapButtons(x.item, places)), planB(x.item, date, app.extras));
   const rest = s.later.filter((x) => x !== s.ride && x !== s.next);
   // 지금과 다음 일정에서 쓸 만한 카드
   const soon = [...new Set([s.now, s.next, s.ride].flatMap((x) => (x ? cardsFor(x.item, app.extras.phrases) : [])))].slice(0, 5);
@@ -149,12 +148,13 @@ function onTrip(app, p, { date, minute }) {
         h("p", {}, icon(kindOf(s.ride.item.title)), `${hhmm(s.ride.start)} 출발까지`),
         h("strong", {}, duration(s.ride.start - minute)),
         h("h2", {}, s.ride.item.title), s.ride.item.note && h("p", { className: "muted" }, s.ride.item.note),
-        h("div", { className: "map-links" }, mapButtons(s.ride.item, places))),
+        h("div", { className: "map-links" }, mapButtons(s.ride.item, places)), planB(s.ride.item, date, app.extras)),
       h("section", {},
         s.now ? line(riding && s.now.end !== null ? `이동 중, ${hhmm(s.now.end)} 도착까지 ${duration(s.now.end - minute)}` : `지금, ${hhmm(s.now.start)}부터`, s.now)
           : h("div", { className: "now-item" }, h("p", {}, "지금"), h("h2", {}, s.next ? "비어 있는 시간이에요" : "오늘 일정이 끝났어요")),
         s.next && s.next !== s.ride && line(`다음, ${hhmm(s.next.start)} (${duration(s.next.start - minute)} 뒤)`, s.next),
         !s.next && s.stay && line("오늘 밤", { item: s.stay })),
+      app.canEdit && h("section", {}, h("a", { className: "button", href: "#/money" }, icon("wallet"), "쓴 돈 적기")),
       soon.length > 0 && h("section", {}, title("보여 줄 일본어", link("#/cards", "모두 보기")), cardRows(soon)),
       h("section", {}, title("날씨와 옷차림"), wear(day, app.extras)),
       rest.length > 0 && h("section", {}, title("그다음 일정", link(`#/plan/${day.id}`, "하루 전체")),
@@ -261,6 +261,7 @@ function plan(app, root, arg) {
         h("div", { className: "all" }, h("dt", {}, "1인 합계"), h("dd", {}, total ? won(total.sum) : "-"))),
       active ? h("p", { className: "chosen" }, icon("check"), "지금 기준으로 삼은 안")
         : app.canEdit && h("button", { onclick: () => app.confirmPlan(p) }, "이 안으로 정하기"),
+      trip.plans.length > 1 && h("p", {}, h("a", { className: "button", href: "#/compare" }, "두 안 비교하기")),
       h("nav", { className: "day-nav", "aria-label": "날짜로 이동" }, p.days.map((d, i) =>
         h("button", { onclick: () => jump(d.id) }, h("b", {}, isDate(d.date) ? dateLabel(d.date) : `${i + 1}일차`), h("span", {}, d.title))))),
     h("div", { className: "days" }, p.days.map((d, i) => h("section", { className: "day", id: `day-${d.id}`, "aria-label": `${i + 1}일차 ${d.title}` },
@@ -272,9 +273,9 @@ function plan(app, root, arg) {
         return h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: d.id }, item) },
           h("time", {}, from, to && h("small", {}, to)),
           h("span", { className: "dot" }, icon(kindOf(item.title))),
-          h("span", { className: "what" }, h("strong", {}, item.title), item.note && h("small", {}, item.note)),
+          h("span", { className: "what" }, h("strong", {}, item.title), openState(item, d.date, extras.restaurants) === "closed" && h("small", { className: "closed" }, "이날 쉬는 가게예요"), item.note && h("small", {}, item.note)),
           num(item.cost) !== null && h("span", { className: "cost" }, yen(num(item.cost)))),
-          pinLink(item, extras.places));
+          pinLink(item, extras.places), planB(item, d.date, extras));
       })),
       routes(d, extras.places),
       h("div", { className: "day-foot" },
@@ -335,20 +336,19 @@ function todo(app, root) {
       h("div", {},
         h("section", {}, head("준비물", packed, trip.packing.length),
           h("ul", { className: "rows tight" }, trip.packing.map((x) => check(app, { list: "packing" }, x))), add("packing", "준비물 추가")),
-        spending(app, add)))));
+        deadlines(app),
+        h("section", {}, title("쓴 돈"), h("p", {}, h("a", { className: "button", href: "#/money" }, icon("wallet"), "쓴 돈 적고 나누기")))))));
 }
 
-function spending(app, add) {
-  if (!app.canEdit) return null; // 쓴 돈은 공개하지 않는다
-  const list = app.trip.expenses;
-  return h("section", {}, h("div", { className: "section-title" }, h("h2", {}, "쓴 돈")),
-    Object.entries(settle(list)).map(([c, x]) => h("div", { className: "settle" },
-      h("p", {}, "모두 ", h("strong", {}, money(x.total, c)), `, 둘로 나누면 한 사람 ${money(Math.round(x.each), c)}`),
-      x.owe && h("p", { className: "owe" }, x.owe.from ? `${x.owe.from}님이 ${x.owe.to}님에게 ${money(x.owe.amount, c)}` : `${x.owe.to}님이 받을 돈 ${money(x.owe.amount, c)}`))),
-    list.length ? h("ul", { className: "rows" }, list.map((e) => h("li", {}, h("button", { onclick: () => app.edit({ list: "expenses" }, e) },
-      h("span", {}, e.text, h("small", {}, [e.paidBy && `${e.paidBy} 결제`, dateLabel(e.date)].filter(Boolean).join(", "))), h("b", {}, money(e.amount, e.currency))))))
-      : h("p", { className: "blank" }, "영수증이 생기면 여기에 적어 주세요. 누가 누구에게 얼마를 주면 되는지 계산해 드려요."),
-    add("expenses", "쓴 돈 추가"));
+// 예약과 결정 마감일. 휴대폰 캘린더에 넣는 파일은 비공개 저장소가 만들어 준다.
+function deadlines(app) {
+  const list = (app.extras.deadlines ?? []).filter((d) => d.date >= today());
+  if (!list.length) return null;
+  const save = h("a", { className: "button", href: isApple() ? new URL("data/calendar.ics", location.href).href.replace(/^https?:/, "webcal:") : "data/calendar.ics" }, icon("calendar-days"), "폰 캘린더에 넣기");
+  return h("section", {}, title("다가오는 날짜"),
+    h("ul", { className: "rows" }, list.slice(0, 5).map((d) => h("li", { className: "plain" }, h("span", {}, d.title), h("b", {}, dateLabel(d.date))))),
+    h("p", {}, save),
+    h("p", { className: "muted" }, isApple() ? "구독하면 날짜가 바뀌어도 알아서 고쳐져요." : "내려받은 파일을 캘린더 앱으로 여세요. 날짜가 바뀌면 다시 받아야 해요."));
 }
 
 // ---------- 항공권 ----------
@@ -516,7 +516,7 @@ function article(app, html, from, published) {
   return el;
 }
 
-export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
+export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
   if (k !== "docs") { root.dataset.view = k; docId++; }
   view(app, root, arg);
 }]));

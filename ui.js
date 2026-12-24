@@ -44,6 +44,12 @@ export function segments(label, options, value, pick) {
 export const external = (href, ...children) =>
   h("a", { href, target: "_blank", rel: "noopener noreferrer" }, ...children);
 
+export const isApple = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+export const yen = (n) => `${Math.round(n).toLocaleString("ko-KR")}엔`;
+export const title = (text, more) => h("div", { className: "section-title" }, h("h2", {}, text), more);
+export const link = (href, text) => h("a", { href, className: "more" }, text, icon("chevron-right"));
+
 let timer;
 export function toast(text, action, run) {
   const box = $("toast");

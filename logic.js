@@ -1,9 +1,9 @@
 // 화면과 상관없는 계산만 모은 파일.
 
-export const LISTS = ["decisions", "bookings", "packing", "expenses", "targets"];
+export const LISTS = ["decisions", "bookings", "packing", "expenses", "targets", "votes"];
 
 export function blankTrip() {
-  return { version: 1, activePlan: "", plans: [], decisions: [], bookings: [], packing: [], expenses: [], targets: [] };
+  return { version: 1, activePlan: "", plans: [], decisions: [], bookings: [], packing: [], expenses: [], targets: [], votes: [] };
 }
 
 export function getList(trip, at) {
@@ -97,26 +97,22 @@ export function planDates(plan) {
   return dates.length ? { start: dates[0], end: dates.at(-1) } : null;
 }
 
-// 낸 사람별 합계와 "누가 누구에게 얼마"를 통화마다 구한다.
-export function settle(expenses, people = 2) {
-  const out = {};
+// 둘이 쓴 돈을 원화로 바꿔 더하고, 누가 누구에게 얼마를 주면 되는지 구한다.
+// 엔화는 적은 날의 환율(rate, 100엔당 원)로, 없으면 지금 환율로 바꾼다.
+export const FOR_OTHER = "상대 몫을 대신 냄";
+export function settle(expenses, rate) {
+  const paid = {}, net = {}, skipped = [];
+  let total = 0;
   for (const e of expenses) {
-    const n = num(e.amount);
-    if (!n) continue;
-    const c = (out[e.currency || "KRW"] ??= { total: 0, paid: {}, unknown: 0 });
-    c.total += n;
-    if (e.paidBy) c.paid[e.paidBy] = (c.paid[e.paidBy] ?? 0) + n;
-    else c.unknown += n;
+    const krw = num(e.amount) * (e.currency === "JPY" ? (num(e.rate) ?? rate) / 100 : 1);
+    if (!krw || !e.paidBy) { skipped.push(e); continue; }
+    total += krw;
+    paid[e.paidBy] = (paid[e.paidBy] ?? 0) + krw;
+    net[e.paidBy] = (net[e.paidBy] ?? 0) + (e.split === FOR_OTHER ? krw : krw / 2);
   }
-  for (const c of Object.values(out)) {
-    c.each = c.total / people;
-    const names = Object.keys(c.paid).sort((a, b) => c.paid[b] - c.paid[a]);
-    if (!c.unknown && names.length <= people) {
-      const back = c.paid[names[0]] - c.each;
-      if (people === 2 && back > 0) c.owe = { to: names[0], from: names[1] ?? "", amount: Math.round(back) };
-    }
-  }
-  return out;
+  const names = Object.keys(paid).sort((a, b) => net[b] - net[a]);
+  const owe = names.length && names.length <= 2 ? Math.round(net[names[0]] - (net[names[1]] ?? 0)) : 0;
+  return { total, paid, names, skipped, owe: owe ? { to: names[0], from: names[1] ?? "", amount: owe } : null };
 }
 
 // ---------- 일정 항목의 종류 (아이콘) ----------
@@ -374,3 +370,65 @@ function clothes(places) {
 
 export const cardsFor = (item, phrases) =>
   (phrases ?? []).flatMap((g) => g.cards).filter((c) => (c.match ?? []).some((w) => item?.title?.includes(w)));
+
+// ---------- 쉬는 날, 플랜 B, 식당 투표 ----------
+
+// 그날 여는지. 쉬는 날이 일정하지 않거나 모르면 unknown
+export function openOn(place, date, holidays = []) {
+  if (!isDate(date)) return "unknown";
+  if (place.openDates?.includes(date)) return "open";
+  if (place.closedDates?.includes(date)) return "closed";
+  const holiday = holidays.includes(date), day = weekday(date), nth = Math.ceil(Number(date.slice(8)) / 7);
+  if (holiday && place.closedHolidays) return "closed";
+  if (place.closedDays?.includes(day) && !(holiday && place.openHolidays)) return "closed";
+  if (place.closedNth?.some(([n, d]) => n === nth && d === day)) return "closed";
+  return place.irregular ? "unknown" : "open";
+}
+const named = (x, item) => (x.match ?? []).some((w) => item?.title?.includes(w));
+export function pollOf(item, restaurants) {
+  for (const poll of restaurants?.polls ?? []) {
+    const current = poll.options.find((o) => named(o, item));
+    if (current) return { poll, current };
+  }
+  return null;
+}
+export function openState(item, date, restaurants) {
+  const found = pollOf(item, restaurants);
+  return found ? openOn(found.current, date, restaurants.holidays) : null;
+}
+
+// 이 일정 대신 할 것. 식당이면 같은 끼니의 다른 후보 가운데 그날 쉬는 곳을 뺀다.
+export function backupsFor(item, date, { restaurants, backups }) {
+  const holidays = restaurants?.holidays, found = pollOf(item, restaurants);
+  const shops = (found?.poll.options ?? []).filter((o) => o !== found.current).map((o) => ({
+    when: "쉬거나 자리가 없으면", to: o.name, detail: [`${o.menu}, ${o.price}`, o.hours, o.rest, o.note].filter(Boolean).join(". "),
+    query: o.query, url: o.url, state: openOn(o, date, holidays) }));
+  const others = (backups?.plans ?? []).filter((b) => named(b, item)).map((b) => ({ ...b, state: openOn(b, date, holidays) }));
+  return [...others, ...shops].filter((b) => b.state !== "closed");
+}
+
+// 식당마다 몇 표인지. 공개 자료에는 이름 없이 count만 있다.
+export function tally(votes, poll) {
+  const out = {};
+  for (const v of votes ?? []) {
+    if (v.poll !== poll) continue;
+    const o = (out[v.option] ??= { count: 0, by: [] });
+    o.count += v.count ?? 1;
+    if (v.by) o.by.push(v.by);
+  }
+  return out;
+}
+
+// ---------- 일정안 비교 ----------
+
+// 이동과 숙박을 뺀 일정 가운데 다른 안에는 없는 것
+export function onlyIn(plan, others) {
+  const names = (p) => p.days.flatMap((d) => (d.items ?? []).filter((i) => !isStay(i) && !isMove(i) && !/지하철/.test(i.title)).map((i) => i.title));
+  const rest = new Set(others.flatMap(names));
+  return names(plan).filter((t) => !rest.has(t));
+}
+export function nightsByPlace(plan) {
+  const out = {};
+  for (const d of plan.days) if (d.stay) out[d.stay] = (out[d.stay] ?? 0) + 1;
+  return out;
+}
