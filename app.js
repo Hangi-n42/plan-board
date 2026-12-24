@@ -217,6 +217,7 @@ function settings() {
     h("section", {}, h("h3", {}, "링크 보내기"),
       h("p", {}, "이 링크를 열면 누구나 바로 볼 수 있어요. 고칠 수는 없어요."),
       h("button", { className: "main", onclick: (ev) => copy(ev.currentTarget, page) }, icon("link"), "링크 복사")),
+    install(),
     app.canEdit ? editing(page) : h("section", {}, h("h3", {}, "고치기"),
       h("p", {}, "일정을 고칠 사람만 켜면 돼요. 저장소 권한이 있는 깃허브 키가 필요해요."),
       h("button", { onclick: () => { $("dialog").close(); app.gh = null; setup({ repo: "", key: "" }); } }, "고치기 켜기")),
@@ -280,7 +281,7 @@ function render() {
   VIEWS[tab](app, $("main"), arg);
   const { photos } = app.extras;
   $("foot").hidden = false;
-  $("foot").replaceChildren(h("p", {}, app.canEdit ? "고친 내용은 깃허브에 바로 저장되고, 공개 화면에는 몇 분 뒤에 나와요." : app.extras.updated && `${app.extras.updated} 기준`),
+  $("foot").replaceChildren(h("p", {}, app.canEdit ? "고친 내용은 깃허브에 바로 저장되고, 공개 화면에는 몇 분 뒤에 나와요." : app.extras.updated && `${app.extras.updated} 기준${sync.text === "오프라인" ? "으로 받아 둔 내용" : ""}`),
     photos.length > 0 && h("button", { className: "ghost", onclick: settings }, "사진 출처와 설정"));
   if (focus) $(focus)?.focus({ preventScroll: true });
 }
@@ -316,8 +317,10 @@ async function refresh(force = false) {
       app.trip = latest;
       store.set("cache", latest);
     }
-    if (latest || first) render();
-    setSync("최신");
+    const was = sync.text;
+    setSync(app.gh.saved ? "오프라인" : "최신", app.gh.saved);
+    if (latest || first || Boolean(app.gh.saved) !== (was === "오프라인")) render();
+    keepForLater();
   } catch (e) {
     if (e.status === 401 && app.me) {
       await leave();
@@ -364,7 +367,48 @@ setInterval(() => {
   polledAt = Date.now();
   refresh();
 }, POLL_MS);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// ---------- 인터넷 없이 보기 ----------
+
+const worker = navigator.serviceWorker;
+let kept = false, installer = null;
+
+// 아직 안 열어 본 문서와 사진도 미리 받아 둔다. 데이터 절약 모드면 하지 않는다.
+async function keepForLater() {
+  if (kept || !worker?.controller || app.gh.saved || !app.extras.photos.length || navigator.connection?.saveData) return;
+  kept = true;
+  if (!app.canEdit) app.gh.documents().catch(() => {});
+  for (const p of app.extras.photos) photo(p);
+}
+if (worker) {
+  worker.register("sw.js").catch(() => {});
+  worker.addEventListener("controllerchange", () => { if (app.loaded) keepForLater(); });
+  // 느려서 옛 화면을 먼저 보여 준 사이에 새 화면이 왔으면 갈아 끼운다. 무언가 적고 있으면 다 끝난 뒤에 한다.
+  worker.addEventListener("message", (e) => {
+    if (e.data !== "outdated" || sessionStorage["trip.reloaded"]) return;
+    const swap = () => {
+      if ($("dialog").open || !app.gh || saving) return setTimeout(swap, 2000);
+      sessionStorage["trip.reloaded"] = "1"; // 한 번만
+      location.reload();
+    };
+    swap();
+  });
+  worker.ready.then((r) => r.active.postMessage("outdated?"));
+}
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; });
+addEventListener("appinstalled", () => { installer = null; toast("홈 화면에 추가했어요"); });
+
+function install() {
+  if (matchMedia("(display-mode: standalone)").matches) return null;
+  const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return h("section", {}, h("h3", {}, "홈 화면에 추가"),
+    h("p", {}, "앱처럼 열리고 인터넷이 없어도 볼 수 있어요. 떠나기 전날 한 번 열어 두면 그때 내용이 저장돼요."),
+    installer ? h("button", { onclick: async () => { const e = installer; installer = null; $("dialog").close(); await e.prompt(); } }, icon("plus"), "홈 화면에 추가")
+      : h("p", { className: "muted" }, apple
+        ? "사파리에서 아래쪽 공유 버튼을 누르고 ‘홈 화면에 추가’를 고르세요."
+        : "크롬이나 삼성 인터넷의 메뉴에서 ‘홈 화면에 추가’를 고르세요. 카카오톡 안에서 열었다면 먼저 다른 브라우저로 여세요."));
+}
+
 
 const invite = location.hash.startsWith("#/") ? { repo: "", key: "" } : readInvite(location.hash);
 if (location.hash && !location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname); // 주소창과 방문 기록에서 키를 지운다

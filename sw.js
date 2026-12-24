@@ -1,6 +1,11 @@
-// 인터넷이 약해도 화면이 열리게 한다. 깃허브 API와 사진 요청에는 손대지 않는다.
-const SHELL = "trip-shell-v3";
-const FILES = ["./", "style.css", "app.js", "views.js", "ui.js", "logic.js", "github.js", "fonts/pretendard.css", "icon.svg"];
+// 인터넷이 없거나 약해도 화면이 열리게 한다. 늘 새것을 먼저 받아 보고, 안 되면 받아 둔 것을 쓴다.
+// 깃허브 API에는 손대지 않는다.
+const SHELL = "trip-shell-v4", DATA = "trip-public", PHOTOS = "trip-photos";
+const FILES = ["./", "style.css", "app.js", "views.js", "ui.js", "logic.js", "github.js", "fonts/pretendard.css", "icon.svg", "manifest.webmanifest"];
+const PHOTO_HOST = "https://live.staticflickr.com";
+const WAIT_MS = 4000; // 이보다 느리면 받아 둔 화면을 먼저 보여 준다
+let slowUntil = 0; // 한 번 느렸으면 잠시 동안은 기다리지 않는다
+let outdated = false; // 받아 둔 화면을 내준 뒤에 새 화면이 도착했는지
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
@@ -9,30 +14,51 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(
     keys.filter((k) => k.startsWith("trip-shell") && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+self.addEventListener("message", (e) => { if (e.data === "outdated?" && outdated) announce(); });
+
+async function announce() {
+  const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const page of pages) page.postMessage("outdated");
+}
 
 async function cacheFirst(request, name) {
   const cache = await caches.open(name);
   const hit = await cache.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok) cache.put(request, res.clone());
+  if (res.ok) await cache.put(request, res.clone());
   return res;
 }
-async function networkFirst(request) {
-  const cache = await caches.open(SHELL);
-  try {
-    const res = await fetch(request, { cache: "no-cache" });
-    if (res.ok) cache.put(request, res.clone());
+
+// 화면은 받아 둔 자료임을 이 표시로 안다.
+const saved = async (res) => new Response(await res.blob(), { headers: { "content-type": res.headers.get("content-type") ?? "", "x-saved": "1" } });
+
+async function networkFirst(event, name) {
+  const { request } = event, cache = await caches.open(name);
+  const old = await cache.match(request, { ignoreSearch: true }) ?? (request.mode === "navigate" ? await cache.match("./") : undefined);
+  let served = false;
+  const fresh = fetch(request, { cache: "no-cache" }).then(async (res) => {
+    if (!res.ok) return res;
+    const late = served && name === SHELL && await res.clone().text() !== await old.clone().text();
+    await cache.put(request, res.clone());
+    if (late) { outdated = true; announce(); }
     return res;
-  } catch (e) {
-    const hit = await cache.match(request, { ignoreSearch: true }) ?? (request.mode === "navigate" && await cache.match("./"));
-    if (hit) return hit;
-    throw e;
-  }
+  });
+  if (!old) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  const slow = new Promise((done) => setTimeout(done, Date.now() < slowUntil ? 100 : WAIT_MS));
+  const res = await Promise.race([fresh.catch(() => null), slow]);
+  if (res && (res.ok || res.status < 500)) return res;
+  served = true;
+  slowUntil = Date.now() + 15000;
+  return saved(old.clone());
 }
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
+  if (url.origin === PHOTO_HOST && e.request.mode === "cors") return e.respondWith(cacheFirst(e.request, PHOTOS));
   if (url.origin !== location.origin) return;
-  e.respondWith(url.pathname.endsWith(".woff2") ? cacheFirst(e.request, SHELL) : networkFirst(e.request));
+  if (url.pathname.endsWith(".woff2")) return e.respondWith(cacheFirst(e.request, DATA));
+  e.respondWith(networkFirst(e, url.pathname.includes("/data/") ? DATA : SHELL));
 });

@@ -19,6 +19,7 @@ export class PublicSite {
   async load(name) {
     const res = await fetch(`data/${name}.json`, { cache: "no-cache" });
     if (!res.ok) throw new ApiError(res.status);
+    if (name === "site") this.saved = res.headers.has("x-saved"); // 인터넷이 안 돼서 받아 둔 것이 왔다 (sw.js)
     return res.json();
   }
 

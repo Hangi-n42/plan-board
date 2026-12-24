@@ -29,7 +29,7 @@ export function icon(name) {
 
 export function photo(p, className = "") {
   if (!p) return h("div", { className: `photo empty ${className}`, "aria-hidden": "true" });
-  const img = h("img", { src: p.url, alt: p.alt ?? "", decoding: "async", referrerPolicy: "no-referrer" });
+  const img = h("img", { src: p.url, alt: p.alt ?? "", decoding: "async", crossOrigin: "anonymous", referrerPolicy: "no-referrer" });
   if (p.focus) img.style.objectPosition = p.focus;
   const box = h("div", { className: `photo ${className}` }, img);
   img.addEventListener("error", () => { img.remove(); box.classList.add("empty"); });
