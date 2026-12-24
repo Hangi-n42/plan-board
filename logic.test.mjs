@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, byTime, calendar, Conflict, decodeText, encodeText, makeInvite, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
+import { applyChange, byTime, calendar, Conflict, decodeText, encodeText, dayRoutes, makeInvite, mapLinks, parseCsv, photosForDays, readInvite, settle } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -50,4 +50,25 @@ test("CSV, 한글 저장, 초대 링크", () => {
 test("사진은 날 제목으로 먼저 맞추고 두 번 쓰지 않는다", () => {
   const days = [{ id: "1", title: "도착", items: [{ title: "산" }] }, { id: "2", title: "산", items: [] }];
   assert.deepEqual(photosForDays(days, [{ id: "p", match: ["산"] }]), { 2: { id: "p", match: ["산"] } });
+});
+
+const PLACES = { walk: ["산골"], places: [{ match: ["찻집"], query: "茶屋", area: "산골" }, { match: ["절"], query: "寺", area: "산골" }, { match: ["성"], query: "城", area: "도시" }],
+  stops: [{ match: "도시", train: "都駅", air: "空港" }, { match: "산골", train: "山駅", bus: "山バス" }] };
+const q = (url, k) => new URL(url).searchParams.get(k);
+
+test("지도: 이동은 역끼리 잇고, 장소는 일본어 이름으로 찾고, 직접 적은 이름이 먼저다", () => {
+  const [board, ride] = mapLinks({ title: "도시 → 산골 (특급 3호)" }, PLACES);
+  assert.equal(q(board[1], "destination"), "都駅");
+  assert.deepEqual([q(ride[1], "origin"), q(ride[1], "destination"), q(ride[1], "travelmode")], ["都駅", "山駅", "transit"]);
+  assert.equal(q(mapLinks({ title: "점심: 찻집" }, PLACES)[0][1], "query"), "茶屋");
+  assert.equal(q(mapLinks({ title: "점심: 찻집", place: "別の店" }, PLACES)[0][1], "query"), "別の店");
+  assert.equal(q(mapLinks({ title: "점심: 모르는 집" }, PLACES)[0][1], "query"), "모르는 집");
+  assert.deepEqual(mapLinks({ title: "숙박: 역 근처" }, PLACES), []);
+});
+
+test("하루 동선은 기차에서 끊고, 걷는 동네만 걷기로 연다", () => {
+  const items = ["성 구경", "도시 → 산골", "찻집", "찻집에서 쉬기", "절"].map((title, i) => ({ id: String(i), title, time: `1${i}:00` }));
+  const r = dayRoutes({ items }, PLACES);
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].count, q(r[0].url, "origin"), q(r[0].url, "travelmode")], [2, "茶屋", "walking"]);
 });

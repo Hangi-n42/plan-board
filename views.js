@@ -1,5 +1,5 @@
 import {
-  bestSeller, byTime, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
+  bestSeller, byTime, dayRoutes, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
   lowHistory, manwon, num, photosForDays, planCost, planDates, priceLevel, settle, today,
 } from "./logic.js";
 import { $, external, h, icon, photo, s, segments } from "./ui.js";
@@ -149,13 +149,31 @@ function plan(app, root, arg) {
           h("time", {}, from, to && h("small", {}, to)),
           h("span", { className: "dot" }, icon(kindOf(item.title))),
           h("span", { className: "what" }, h("strong", {}, item.title), item.note && h("small", {}, item.note)),
-          num(item.cost) !== null && h("span", { className: "cost" }, yen(num(item.cost)))));
+          num(item.cost) !== null && h("span", { className: "cost" }, yen(num(item.cost)))),
+          pinLink(item, extras.places));
       })),
+      routes(d, extras.places),
       h("div", { className: "day-foot" },
         app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ plan: p.id, day: d.id }, null) }, icon("plus"), "일정 추가"),
         h("span", {}, `이날 1인 ${yen(dayCost(d))}`)))))));
   if (arg && ui.jumped !== arg) { ui.jumped = arg; requestAnimationFrame(() => jump(arg)); }
   if (!arg) ui.jumped = "";
+}
+function pinLink(item, places) {
+  const [first] = mapLinks(item, places);
+  if (!first) return null;
+  const a = external(first[1], icon("map-pin"));
+  a.className = "pin";
+  a.setAttribute("aria-label", `${item.title} 지도 열기`);
+  return a;
+}
+function routes(day, places) {
+  const list = dayRoutes(day, places);
+  return list.length > 0 && h("p", { className: "map-links" }, list.map((r) => {
+    const a = external(r.url, icon("footprints"), `${r.area ? `${r.area} ` : ""}동선 ${r.count}곳`);
+    a.className = "button";
+    return a;
+  }));
 }
 const jump = (id) => $(`day-${id}`)?.scrollIntoView({ block: "start" });
 

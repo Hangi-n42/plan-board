@@ -235,3 +235,57 @@ export function readInvite(hash) {
   return { repo: p.get("repo") ?? "", key: p.get("key") ?? "" };
 }
 export const makeInvite = (page, repo, key) => `${page}#${new URLSearchParams({ repo, key })}`;
+
+// ---------- 지도 ----------
+
+const MAPS = "https://www.google.com/maps/";
+const isStay = (item) => /^숙박/.test(item.title ?? "");
+const MOVE = /^(.+?)\s*→\s*(.+)$/;
+export const isMove = (item) => MOVE.test(item.title ?? "");
+
+export function findPlace(item, places) {
+  if (item.place) return { query: item.place, area: "" };
+  return isMove(item) ? null : (places?.places ?? []).find((p) => p.match.some((w) => (item.title ?? "").includes(w))) ?? null;
+}
+
+const directions = (o) => `${MAPS}dir/?${new URLSearchParams({ api: "1", ...o })}`;
+const pin = (query) => `${MAPS}search/?${new URLSearchParams({ api: "1", query })}`;
+
+// 항목 하나의 지도 주소들. 이동이면 타는 곳에서 내리는 곳까지, 장소면 위치와 지금 있는 곳에서 가는 길.
+export function mapLinks(item, places) {
+  const m = MOVE.exec(item.title ?? "");
+  if (m && !item.place) {
+    const how = kindOf(item.title) === "plane" ? "air" : kindOf(item.title) === "bus" ? "bus" : "train";
+    const stop = (text) => (places?.stops ?? []).find((x) => text.includes(x.match) && x[how])?.[how];
+    const from = stop(m[1]), to = stop(m[2]);
+    if (!from) return [];
+    const board = ["타는 곳까지 가는 길", directions({ destination: from })];
+    return how === "air" || !to ? [board] : [board, ["타는 곳에서 내리는 곳까지", directions({ origin: from, destination: to, travelmode: "transit" })]];
+  }
+  const place = findPlace(item, places);
+  const query = place?.query ?? (isStay(item) || /지하철/.test(item.title) || !places || !item.title ? "" : item.title.replace(/^[^:]{1,20}:\s*/, ""));
+  return query ? [["지도에서 보기", pin(query)], ["여기로 가는 길", directions({ destination: query })]] : [];
+}
+
+// 하루 동선. 기차나 버스를 타면 끊고, 휴대폰 지도가 받는 다섯 곳씩 나눈다.
+export function dayRoutes(day, places) {
+  const runs = [[]];
+  for (const item of byTime(day.items ?? [])) {
+    if (isMove(item)) { runs.push([]); continue; }
+    const p = isStay(item) ? null : findPlace(item, places);
+    if (p && runs.at(-1).at(-1)?.query !== p.query) runs.at(-1).push(p);
+  }
+  const out = [];
+  for (const run of runs) {
+    for (let i = 0; i + 1 < run.length; i += 4) {
+      const part = run.slice(i, i + 5), areas = new Set(part.map((p) => p.area));
+      const area = areas.size === 1 ? part[0].area : "";
+      const stops = part.map((p) => p.query);
+      out.push({ area, count: part.length, url: directions({
+        origin: stops[0], destination: stops.at(-1),
+        ...(stops.length > 2 && { waypoints: stops.slice(1, -1).join("|") }),
+        ...(places.walk?.includes(area) && { travelmode: "walking" }) }) });
+    }
+  }
+  return out;
+}

@@ -1,4 +1,4 @@
-import { applyChange, blankTrip, Conflict, dateLabel, isDate, makeInvite, num, readInvite } from "./logic.js";
+import { applyChange, blankTrip, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
 import { $, external, h, icon, photo, sheet, toast } from "./ui.js";
 import { VIEWS } from "./views.js";
@@ -16,7 +16,7 @@ export const app = {
   me: store.get("me"),
   trip: store.get("cache") ?? blankTrip(),
   loaded: Boolean(store.get("cache")),
-  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, photos: [], hero: null },
+  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, photos: [], hero: null },
   extrasReady: false,
   gh: null, // 자료를 가져오는 곳. 키가 있으면 GitHub, 없으면 PublicSite
   get canEdit() { return Boolean(this.me); },
@@ -115,7 +115,7 @@ function confirmPlan(plan) {
 }
 
 const FIELDS = {
-  item: { title: ["일정", "text", true], time: ["시각 (예: 09:30 또는 09:30~11:00)", "text"], cost: ["1인 비용 (엔)", "number"], note: ["메모 (누구나 볼 수 있어요)", "area"] },
+  item: { title: ["일정", "text", true], time: ["시각 (예: 09:30 또는 09:30~11:00)", "text"], cost: ["1인 비용 (엔)", "number"], note: ["메모 (누구나 볼 수 있어요)", "area"], place: ["지도에서 찾을 이름 (비우면 알아서 찾아요)", "text"] },
   decisions: { text: ["정할 것", "text", true], due: ["언제까지", "date"] },
   bookings: { text: ["예약할 것", "text", true], status: ["상태", ["예약 전", "예약함", "취소"]], due: ["언제까지", "date"], note: ["메모 (공개되지 않아요. 예약번호는 여기에)", "area"] },
   packing: { text: ["준비물", "text", true] },
@@ -123,13 +123,12 @@ const FIELDS = {
 };
 const TITLES = { item: "일정", decisions: "정할 것", bookings: "예약", packing: "준비물", expenses: "쓴 돈" };
 
-function mapLink(kind, item) {
-  if (kind !== "item" || !item || /→|^숙박|비행기/.test(item.title)) return null;
-  const map = external(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.title.replace(/^[^:]{1,20}:\s*/, ""))}`,
-    icon("map-pin"), "지도에서 찾기", icon("external-link"));
-  map.className = "map-link";
-  return map;
-}
+const maps = (kind, item) => kind === "item" && item ? h("div", { className: "map-links" },
+  mapLinks(item, app.extras.places).map(([text, url]) => {
+    const a = external(url, icon("map-pin"), text);
+    a.className = "button";
+    return a;
+  })) : null;
 
 // 보기만 할 때 항목을 누르면 내용을 크게 보여 준다.
 function view(kind, item) {
@@ -139,7 +138,7 @@ function view(kind, item) {
     item.status && h("p", {}, item.status),
     num(item.cost) !== null && h("p", {}, `1인 ${num(item.cost).toLocaleString("ko-KR")}엔`),
     item.note && h("p", {}, item.note),
-    mapLink(kind, item));
+    maps(kind, item));
 }
 
 function edit(at, base) {
@@ -166,7 +165,7 @@ function edit(at, base) {
     for (const b of buttons.children) b.disabled = true;
     const item = { ...(base ?? { id: crypto.randomUUID() }) };
     if (!base && ["decisions", "packing"].includes(kind)) item.done = false;
-    for (const [k, el] of Object.entries(inputs)) item[k] = el.value.trim();
+    for (const [k, el] of Object.entries(inputs)) if (el.value.trim() || k !== "place" || base?.place) item[k] = el.value.trim();
     const label = item.title || item.text;
     const list = action === "delete" ? listOf(at) : null;
     const index = list?.findIndex((x) => x.id === base.id);
@@ -194,7 +193,7 @@ function edit(at, base) {
   };
   if (base) buttons.append(h("button", { type: "button", className: "danger", onclick: () => submit("delete") }, icon("trash-2"), "지우기"));
   sheet(`${TITLES[kind]} ${base ? "고치기" : "추가"}`,
-    h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, mapLink(kind, base), notice, buttons));
+    h("form", { onsubmit: (ev) => { ev.preventDefault(); submit("save"); } }, labels, maps(kind, base), notice, buttons));
 }
 const listOf = (at) => at.list ? app.trip[at.list] : app.trip.plans.find((p) => p.id === at.plan)?.days.find((d) => d.id === at.day)?.items;
 
@@ -293,7 +292,7 @@ async function loadExtras() {
   try {
     const got = await app.gh.extras();
     // 이번에 못 받은 자료는 전에 받은 것을 그대로 둔다.
-    for (const k of ["config", "options", "fares", "rates", "weather", "panel"]) if (got[k]) x[k] = got[k];
+    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases"]) if (got[k]) x[k] = got[k];
     if (got.photos) {
       x.photos = got.photos.photos.filter((v) => /^https:\/\/live\.staticflickr\.com\//.test(v.url));
       x.hero = x.photos.find((v) => v.id === got.photos.hero) ?? null;

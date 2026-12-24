@@ -171,7 +171,12 @@ a.figure:hover strong { color: var(--red); }
 .timeline button { display: grid; grid-template-columns: 46px 36px minmax(0, 1fr) auto; align-items: start; gap: 0 10px; width: 100%; padding: 12px 0; border: 0; border-radius: 8px; background: none; text-align: left; font-weight: 400; }
 .timeline time { padding-top: 6px; font-size: 15px; font-weight: 700; line-height: 1.4; }
 .timeline time small { display: block; font-weight: 500; color: var(--dim); font-size: 13px; }
-.timeline li { position: relative; }
+.timeline li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: start; }
+.timeline li > button { grid-column: 1; }
+.pin { display: grid; place-items: center; width: 44px; height: 48px; margin-top: 6px; color: var(--dim); }
+.pin:hover { color: var(--red); }
+.map-links { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px 12px; }
+.map-links:empty { display: none; }
 .timeline li:not(:last-child)::before { content: ""; position: absolute; left: 73px; top: 48px; bottom: -12px; width: 2px; background: var(--line); }
 .dot { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--soft); }
 .dot .icon { width: 18px; height: 18px; }

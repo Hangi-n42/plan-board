@@ -134,11 +134,12 @@ export class GitHub {
   // PublicSite.extras와 같은 모양. 없는 자료는 그 칸만 비워 둔다.
   async extras() {
     const read = (path, parse) => this.raw(path).then(parse).catch(() => null);
-    const [config, options, fares, rates, weather, panel, photos] = await Promise.all([
+    const [config, options, fares, rates, weather, panel, photos, places, climate, phrases] = await Promise.all([
       read("config.json", JSON.parse), read("data/options.json", JSON.parse), read("data/flights.csv", parseCsv),
       read("data/exchange.csv", parseCsv), read("data/weather.csv", parseCsv),
-      read("docs/panel/index.html", panelData), read("assets/photos.json", JSON.parse)]);
-    return { config, options, fares, rates, weather, panel, photos };
+      read("docs/panel/index.html", panelData), read("assets/photos.json", JSON.parse),
+      read("data/places.json", JSON.parse), read("data/climate.json", JSON.parse), read("data/phrases.json", JSON.parse)]);
+    return { config, options, fares, rates, weather, panel, photos, places, climate, phrases };
   }
 
   rendered(path) {
