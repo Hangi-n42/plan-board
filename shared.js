@@ -1,0 +1,125 @@
+// 여러 화면이 함께 쓰는 계산과 조각
+import {
+  buySignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today,
+} from "./logic.js";
+import { external, h, icon, link, title, won } from "./ui.js";
+
+// ---------- 함께 쓰는 계산 ----------
+
+export function facts(app) {
+  const { trip, extras } = app;
+  const plan = trip.plans.find((p) => p.id === trip.activePlan) ?? trip.plans[0];
+  const rate = num(extras.rates.at(-1)?.krw_per_100jpy);
+  const fares = faresByRoute(extras.fares);
+  const main = extras.options?.options?.[0]?.route ?? extras.config?.routes?.[0];
+  const fareFor = (p, route = main) => {
+    const d = planDates(p);
+    return d ? fares[route]?.[`${d.start}~${d.end}`] : undefined;
+  };
+  const totalFor = (p) => {
+    const fare = fareFor(p);
+    return fare && rate ? { fare: fare.price, local: planCost(p) * rate / 100, sum: fare.price + planCost(p) * rate / 100 } : null;
+  };
+  const w = extras.config?.window;
+  const inWindow = Object.values(fares[main] ?? {}).filter((f) => !w ||
+    (f.depart >= w.start && f.return <= w.end && w.nights.includes(daysBetween(f.depart, f.return))));
+  const lowest = inWindow.length ? inWindow.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+  return { plan, rate, fares, main, fareFor, totalFor, lowest };
+}
+
+export const STATES = { buy: "살 만함", wait: "더 기다리기", old: "다시 확인", none: "자료 없음" };
+const BASES = { all: "모든 시간대 (저녁 출발 포함)", time: "아침 출발, 저녁 귀국" };
+
+// 목표 가격과 비교한 결과를 시간대별로 보여 준다.
+export function signals(app, f) {
+  const { trip, extras, ui } = app, now = today();
+  const due = trip.decisions.find((d) => !d.done && d.text.includes("항공권") && isDate(d.due))?.due;
+  return (trip.targets ?? []).map((target) => {
+    const found = buySignals(target, { fares: f.fares, panel: extras.panel, window: extras.config?.window, now });
+    if (!found.length) return null;
+    const open = (x) => {
+      Object.assign(ui, { basis: x.basis, route: x.best.route, nights: daysBetween(x.best.depart, x.best.return), date: x.best.depart });
+      app.go("price");
+    };
+    const why = (x) => {
+      const price = `${won(Math.abs(x.diff))} ${x.diff > 0 ? "비싸요" : "싸요"}`;
+      if (x.state === "old") return `${dateLabel(x.best.at)}에 본 값이라 오래됐어요. 지금 가격을 다시 확인해야 판단할 수 있어요.`;
+      if (x.state === "buy") return `기준보다 ${price}. 기준에 든 날짜는 ${x.under.length}개예요.`;
+      return x.diff === 0 ? "기준과 같아요." : `기준보다 ${price}.`;
+    };
+    const left = due && daysBetween(now, due);
+    return h("section", { className: "signals" },
+      title("지금 사도 될까", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
+      h("p", {}, `${target.text} ${won(num(target.amount))} 이하면 사기로 했어요.`),
+      h("ul", {}, found.map((x) => h("li", {},
+        h("div", {}, h("b", { className: `state ${x.state}` }, STATES[x.state]), h("span", {}, BASES[x.basis])),
+        x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
+          h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
+          h("p", {}, why(x)), h("small", {}, `${dateLabel(x.best.at)} ${x.best.source}에서 본 값`)]
+          : h("p", {}, "아직 확인한 가격이 없어요.")))),
+      h("p", { className: "muted" }, found.some((x) => x.state === "buy") && "본 뒤에 값이 바뀌었거나 자리가 없을 수 있어요. 결제 전에 지금 가격, 편 시각, 수하물을 꼭 다시 확인하세요. ",
+        left >= 0 && (left <= 7 ? `항공권을 정하기로 한 날(${dateLabel(due)})이 ${left ? `${left}일 남았어요` : "오늘이에요"}.` : `항공권은 ${dateLabel(due)}까지 정하기로 했어요.`)));
+  });
+}
+
+export const mapButtons = (item, places) => mapLinks(item, places).map(([text, url]) => {
+  const a = external(url, icon("map-pin"), text);
+  a.className = "button";
+  return a;
+});
+
+export const bar = (n, all) => h("span", { className: "bar", "aria-hidden": "true" }, h("i", { css: { width: `${all ? (n / all) * 100 : 0}%` } }));
+
+
+export function ways(app, f) {
+  const list = (app.extras.options?.options ?? []).map((o) => {
+    const fare = f.fareFor(f.plan, o.route);
+    const move = o.transport.reduce((sum, [, y]) => sum + y, 0);
+    return fare && f.rate ? { name: o.name, door: o.door, fare: fare.price, move: move * f.rate / 100, sum: fare.price + move * f.rate / 100 } : null;
+  }).filter(Boolean);
+  if (!list.length) return h("section", {}, title("어떻게 갈까"), h("p", { className: "blank" }, app.extrasReady ? "이 날짜로 비교할 가격이 아직 없어요." : "불러오는 중이에요."));
+  const max = Math.max(...list.map((x) => x.sum));
+  return h("section", {}, title("어떻게 갈까", link("#/docs/docs%2F총비용_비교.md", "계산 보기")),
+    h("ul", { className: "ways" }, list.map((x) => h("li", {},
+      h("div", {}, h("strong", {}, x.name), h("b", {}, `${manwon(x.sum)} 원`)),
+      h("span", { className: "stack", "aria-hidden": "true" },
+        h("i", { css: { width: `${(x.fare / max) * 100}%` } }), h("i", { className: "move", css: { width: `${(x.move / max) * 100}%` } })),
+      h("small", {}, `항공 ${manwon(x.fare)} + 현지 이동 ${manwon(x.move)}. 공항에서 ${x.door}`)))));
+}
+
+export const degrees = (p) => `${Math.round(p.min)}°~${Math.round(p.max)}°`;
+export const forecast = (day, extras) => dayWeather(day, { ...extras, now: today() });
+
+// 하루의 기온과 옷차림. 평년값은 예보가 아니라고 꼭 적는다.
+export function wear(day, extras) {
+  const w = forecast(day, extras);
+  if (!w) return null;
+  const real = w.places.filter((p) => !p.normal);
+  return h("div", { className: "wear" },
+    h("p", {}, w.places.map((p) => h("span", {}, `${p.place} `, h("b", {}, degrees(p)), p.snow > 0 && ` 눈 ${p.snow}cm`, p.normal && real.length > 0 && " (평년값)"))),
+    h("p", {}, w.clothes.join(", ")),
+    h("small", {}, real.length ? `${dateLabel(real[0].at)}에 나온 예보${real.some((p) => p.old) ? ", 오래돼서 달라졌을 수 있어요" : ""}` : "예보가 아니라 2월 평년값이에요"));
+}
+
+export function decision(app, d) {
+  const at = { list: "decisions" };
+  return check(app, at, d, isDate(d.due) && !d.done && h("span", { className: `due ${daysBetween(today(), d.due) <= 7 ? "soon" : ""}` }, `${dateLabel(d.due)} ${countdown(d.due, today())}`));
+}
+export function check(app, at, x, extra) {
+  return h("li", { className: x.done ? "done" : "" },
+    h("label", { className: "tick" }, h("input", { type: "checkbox", checked: Boolean(x.done), disabled: !app.canEdit, "aria-label": `${x.text} 완료`, onchange: (ev) =>
+      app.quickSave({ action: "save", at, base: x, item: { ...x, done: ev.target.checked } }, `${x.text} ${ev.target.checked ? "완료" : "완료 취소"}`) })),
+    h("button", { onclick: () => app.edit(at, x) }, h("span", {}, x.text), extra));
+}
+
+
+const hue = (n) => (n < 0 ? "var(--way-x)" : `var(--way-${n % 5})`);
+
+// 곳마다 노선 색을 하나씩 준다. 일정에 나오는 차례대로 정한다.
+export function wayColors(plan, places) {
+  const areas = [...new Set([...(places?.places ?? []).map((p) => p.area), ...plan.days.map((d) => d.stay)].filter(Boolean))], seen = [];
+  const at = (area) => { if (area && !seen.includes(area)) seen.push(area); return seen.indexOf(area ?? ""); };
+  const inText = (text) => areas.filter((a) => text.includes(a)).sort((a, b) => text.lastIndexOf(b) - text.lastIndexOf(a))[0] ?? "";
+  const days = plan.days.map((d) => { const area = inText(d.title) || d.stay || seen.at(-1) || ""; return { area, color: hue(at(area)) }; });
+  return { days, of: (area) => hue(area ? at(area) : -1), inText };
+}

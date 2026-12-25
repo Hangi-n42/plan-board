@@ -1,3 +1,4 @@
+import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -193,4 +194,9 @@ test("예산: 남은 날에 쓸 돈을 빼고 오늘 더 쓸 수 있는 돈을 �
   assert.deepEqual(b.kinds.find((k) => k.kind === "숙소"), { kind: "숙소", expect: 180000, spent: 90000 });
   assert.equal(budgetOf(plan, spend, { rate: 1000, now: "2030-01-02", limit: 60000 }).left, -15000);
   assert.deepEqual([spendKind({ text: "택시" }), spendKind({ text: "?" }), spendKind({ text: "택시", kind: "기타" })], ["교통", "기타", "기타"]);
+});
+
+test("숙소: 이어서 자는 날을 묶는다", () => {
+  const plan = { days: [["2030-01-01", "가시"], ["2030-01-02", "나시"], ["2030-01-03", "나시"], ["2030-01-04", "가시"], ["2030-01-05", ""]].map(([date, stay]) => ({ date, stay })) };
+  assert.deepEqual(staysOf(plan).map((s) => `${s.place} ${s.checkin.slice(8)}-${s.checkout.slice(8)}`), ["가시 01-02", "나시 02-04", "가시 04-05"]);
 });

@@ -8,8 +8,8 @@ import { planB } from "./food.js";
 import { VIEWS } from "./views.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
-const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
-const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money", "history", "journal"]; // 메뉴에 없는 화면까지
+const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["준비", "list-checks"], price: ["가격", "ticket"], more: ["더보기", "menu"] };
+const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money", "history", "journal", "docs"]; // 메뉴에 없는 화면까지
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`trip.${k}`)); } catch { return null; } },
@@ -21,7 +21,7 @@ export const app = {
   me: store.get("me"),
   trip: store.get("cache") ?? blankTrip(),
   loaded: Boolean(store.get("cache")),
-  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, restaurants: null, backups: null, compare: null, deadlines: [], photos: [], hero: null },
+  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, restaurants: null, backups: null, compare: null, deadlines: [], hotels: null, photos: [], hero: null },
   extrasReady: false,
   gh: null, // 자료를 가져오는 곳. 키가 있으면 GitHub, 없으면 PublicSite
   get canEdit() { return Boolean(this.me); },
@@ -291,6 +291,7 @@ function setSync(text, bad = false) {
   const b = $("sync");
   if (!b) return;
   b.classList.toggle("bad", bad);
+  b.classList.toggle("quiet", text === "최신");
   b.lastChild.textContent = text;
 }
 
@@ -300,15 +301,16 @@ function render() {
   document.body.className = `tab-${tab} ${app.canEdit ? "" : "viewing"}`;
   const focus = document.activeElement?.id;
   $("top").hidden = false;
-  $("top").replaceChildren(
+  $("top").replaceChildren(...[
+    !TABS[tab] && h("a", { className: "go-up", href: "#/more", "aria-label": "더보기로 돌아가기" }, icon("chevron-left")),
     h("a", { className: "brand", href: "#/home", "aria-label": "우리 계획 홈" }, h("img", { src: "icon.svg", alt: "", width: 28, height: 28 }), h("span", {}, "우리 계획")),
     h("nav", { "aria-label": "주 메뉴" }, Object.entries(TABS).map(([id, [text, name]]) =>
-      h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": (TABS[tab] ? tab : "home") === id ? "page" : null }, icon(name), h("span", {}, text)))),
+      h("a", { id: `nav-${id}`, href: `#/${id}`, "aria-current": (TABS[tab] ? tab : "more") === id ? "page" : null }, icon(name), h("span", {}, text)))),
     h("div", { className: "tools" },
-      h("button", { id: "sync", className: sync.bad ? "bad" : "", title: "지금 새로고침", onclick: () => refresh(true) }, icon("refresh-cw"), h("span", {}, sync.text)),
+      h("button", { id: "sync", className: `${sync.bad ? "bad" : ""} ${sync.text === "최신" ? "quiet" : ""}`, title: "지금 새로고침", onclick: () => refresh(true) }, icon("refresh-cw"), h("span", {}, sync.text)),
       app.canEdit
         ? h("button", { id: "me", className: "avatar", "aria-label": "공유와 설정", onclick: settings }, [...app.me.name][0] ?? "나")
-        : h("button", { id: "me", className: "share", "aria-label": "공유와 설정", onclick: settings }, icon("link"), "공유")));
+        : h("button", { id: "me", className: "share", "aria-label": "공유와 설정", onclick: settings }, icon("link"), "공유"))].filter(Boolean));
   VIEWS[tab](app, $("main"), arg);
   const { photos } = app.extras;
   $("foot").hidden = false;
@@ -325,7 +327,7 @@ async function loadExtras() {
   try {
     const got = await app.gh.extras();
     // 이번에 못 받은 자료는 전에 받은 것을 그대로 둔다.
-    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases", "restaurants", "backups", "compare", "deadlines"]) if (got[k]) x[k] = got[k];
+    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases", "restaurants", "backups", "compare", "deadlines", "hotels"]) if (got[k]) x[k] = got[k];
     if (got.photos) {
       x.photos = got.photos.photos.filter((v) => /^https:\/\/live\.staticflickr\.com\//.test(v.url));
       x.hero = x.photos.find((v) => v.id === got.photos.hero) ?? null;

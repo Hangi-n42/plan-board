@@ -179,14 +179,14 @@ export class GitHub {
   // PublicSite.extras와 같은 모양. 없는 자료는 그 칸만 비워 둔다.
   async extras() {
     const read = (path, parse) => this.raw(path).then(parse).catch(() => null);
-    const [config, options, fares, rates, weather, panel, photos, places, climate, phrases, restaurants, backups, compare, deadlines] = await Promise.all([
+    const [config, options, fares, rates, weather, panel, photos, places, climate, phrases, restaurants, backups, compare, open] = await Promise.all([
       read("config.json", JSON.parse), read("data/options.json", JSON.parse), read("data/flights.csv", parseCsv),
       read("data/exchange.csv", parseCsv), read("data/weather.csv", parseCsv),
       read("docs/panel/index.html", panelData), read("assets/photos.json", JSON.parse),
       read("data/places.json", JSON.parse), read("data/climate.json", JSON.parse), read("data/phrases.json", JSON.parse),
       read("data/restaurants.json", JSON.parse), read("data/backups.json", JSON.parse), read("data/compare.json", JSON.parse),
-      fetch("data/site.json", { cache: "no-cache" }).then((r) => r.json()).then((s) => s.deadlines).catch(() => null)]); // 마감일은 공개 자료에만 계산돼 있다
-    return { config, options, fares, rates, weather, panel, photos, places, climate, phrases, restaurants, backups, compare, deadlines };
+      fetch("data/site.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null)]); // 마감일과 숙소 가격은 공개 자료에만 정리돼 있다
+    return { config, options, fares, rates, weather, panel, photos, places, climate, phrases, restaurants, backups, compare, deadlines: open?.deadlines, hotels: open?.hotels };
   }
 
   rendered(path) {
