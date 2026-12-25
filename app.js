@@ -1,6 +1,7 @@
 import { applyChange, blankTrip, clock, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
 import { $, external, h, icon, isApple, photo, sheet, toast } from "./ui.js";
+import { checkDay } from "./check.js";
 import { cardsBlock } from "./cards.js";
 import { FIELDS, TITLES } from "./fields.js";
 import { planB } from "./food.js";
@@ -8,7 +9,7 @@ import { VIEWS } from "./views.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
-const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money", "history"]; // 메뉴에 없는 화면까지
+const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money", "history", "journal"]; // 메뉴에 없는 화면까지
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`trip.${k}`)); } catch { return null; } },
@@ -177,7 +178,12 @@ function edit(at, base, draft) {
       $("dialog").close();
       if (action === "delete") {
         toast("지웠어요", "되돌리기", () => quickSave({ action: "save", at, item: base, base: null, index }, `${label} 되돌리기`, () => toast("되돌렸어요")));
-      } else toast("저장했어요");
+      } else {
+        // 고친 일정이 다른 일정과 겹치거나 쉬는 곳이면 바로 알린다.
+        const day = kind === "item" && app.trip.plans.find((p) => p.id === at.plan)?.days.find((d) => d.id === at.day);
+        const wrong = day && checkDay(day, app.extras).find((x) => x.level !== "note" && x.id === item.id);
+        toast(wrong ? `저장했어요. 그런데 ${wrong.text}` : "저장했어요");
+      }
     } catch (e) {
       if (e instanceof Conflict && e.current) {
         const now = e.current;

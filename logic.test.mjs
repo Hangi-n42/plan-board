@@ -1,6 +1,7 @@
+import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState } from "./logic.js";
+import { applyChange, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -166,4 +167,30 @@ test("변경 기록: 바뀐 것만 되돌리고 나중에 고친 다른 것은 �
   assert.equal(diffTrips(was, { ...was, activePlan: "b" })[0].activePlan, true);
   assert.equal(undoState({ ...was, activePlan: "c" }, diffTrips(was, { ...was, activePlan: "b" }).map(inverse)), "changed");
   assert.deepEqual([commitLabel("가나: 점심 수정\n\n꼬리"), commitLabel("자료 정리")], [{ by: "가나", text: "점심 수정" }, { by: "", text: "자료 정리" }]);
+});
+
+test("자동 점검: 겹침, 부족한 시간, 쉬는 날, 영업시간, 빠진 이동", () => {
+  const places = { places: [{ match: ["성"], query: "q", area: "가시", open: [["09:00", "16:30"]] }, { match: ["탑"], query: "t", area: "나시" }] };
+  const restaurants = { holidays: [], polls: [{ id: "p", options: [{ id: "o", match: ["국수"], closedDays: [2], open: [["11:00", "14:00"], ["17:00", "20:00"]] }] }] };
+  const run = (items, date = "2030-01-02") => checkDay({ id: "d", date, items: items.map(([time, title], i) => ({ id: String(i), time, title })) }, { places, restaurants }).map((x) => `${x.id} ${x.level} ${x.text}`);
+  assert.deepEqual(run([["09:00", "성 구경"], ["11:00", "점심: 국수"], ["12:00", "가시 → 나시 버스"], ["13:00", "탑 구경"]]), []);
+  assert.match(run([["09:00~11:30", "공원"], ["11:00", "점심: 국수"]])[0], /^0 bad .*30분 겹쳐요/);
+  assert.match(run([["11:00", "점심: 국수"], ["11:20", "공원"]])[0], /^0 warn 식사 시간이 .*20분뿐/);
+  assert.match(run([["11:00", "점심: 국수"]], "2030-01-01")[0], /^0 bad 1\/1\(화\)은 쉬는 날/);
+  assert.match(run([["15:00", "점심: 국수"]])[0], /^0 bad 15:00에는 문을 열지 않아요/);
+  assert.match(run([["16:15", "성 구경"]])[0], /^0 warn 문 닫기 15분 전/);
+  assert.match(run([["10:00", "성 구경"], ["13:00", "탑 구경"]])[0], /^1 bad 가시에서 나시까지/);
+  assert.match(run([["10:00~12:00", "시내 → 공항 (전철)"], ["13:00", "가시 → 집 비행기"]])[0], /^1 warn .*1시간이에요/);
+  assert.deepEqual(run([["", "숙박: 호텔"], ["언제든", "산책"]]), []);
+});
+
+test("예산: 남은 날에 쓸 돈을 빼고 오늘 더 쓸 수 있는 돈을 구한다", () => {
+  const day = (date, ...costs) => ({ date, title: date, items: costs.map(([title, cost]) => ({ title, cost })) });
+  const plan = { days: [day("2030-01-01", ["점심: 밥", "1000"], ["숙박: 호텔", "9000"]), day("2030-01-02", ["성", "2000"]), day("2030-01-03", ["점심: 면", "3000"])] };
+  const spend = [{ amount: "1000", currency: "JPY", rate: "1000", text: "밥", date: "2030-01-01" }, { amount: "5000", currency: "KRW", text: "성", kind: "구경", date: "2030-01-02" }, { amount: "90000", currency: "KRW", text: "숙소", date: "2030-01-01" }];
+  const b = budgetOf(plan, spend, { rate: 1000, now: "2030-01-02" });
+  assert.deepEqual([b.total, b.used, b.usedToday, b.rest, b.left], [120000, 15000, 5000, 105000, 45000]);
+  assert.deepEqual(b.kinds.find((k) => k.kind === "숙소"), { kind: "숙소", expect: 180000, spent: 90000 });
+  assert.equal(budgetOf(plan, spend, { rate: 1000, now: "2030-01-02", limit: 60000 }).left, -15000);
+  assert.deepEqual([spendKind({ text: "택시" }), spendKind({ text: "?" }), spendKind({ text: "택시", kind: "기타" })], ["교통", "기타", "기타"]);
 });

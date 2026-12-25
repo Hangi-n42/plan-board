@@ -40,6 +40,10 @@ export class PublicSite {
     return (this.pages ??= await this.load("docs"));
   }
 
+  async image(path) {
+    return `data/${path}`;
+  }
+
   async docs() {
     return Object.keys(await this.documents());
   }
@@ -126,6 +130,32 @@ export class GitHub {
     });
     this.queue = run.catch(() => {});
     return run;
+  }
+
+  // 사진 파일 올리기. 이름이 겹치지 않으므로 다른 저장과 부딪히면 그대로 다시 올린다.
+  async upload(path, base64, message) {
+    const run = this.queue.then(async () => {
+      for (let attempt = 0; ; attempt++) {
+        try { return await this.call(this.file(path), { method: "PUT", body: JSON.stringify({ message, content: base64 }) }); }
+        catch (e) {
+          if (e.status !== 409 || attempt >= 4) throw e;
+          await new Promise((r) => setTimeout(r, 400 * 2 ** attempt));
+        }
+      }
+    });
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  // 기록 사진의 주소. 한 번 받은 사진은 이 기기에 둔다.
+  async image(path) {
+    const cache = await openCache(), url = `https://cache.invalid/${encodeURIComponent(path)}`;
+    let res = await cache?.match(url);
+    if (!res) {
+      res = await this.call(this.file(path), { accept: "application/vnd.github.raw+json" });
+      await cache?.put(url, res.clone());
+    }
+    return URL.createObjectURL(new Blob([await res.blob()], { type: "image/jpeg" }));
   }
 
   // 계획 파일이 바뀐 기록. 새것부터 page쪽씩

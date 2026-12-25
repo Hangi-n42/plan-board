@@ -57,7 +57,7 @@ export function toast(text, action, run) {
     ? h("button", { onclick: () => { box.classList.remove("on"); run(); } }, action) : "");
   box.classList.add("on");
   clearTimeout(timer);
-  timer = setTimeout(() => box.classList.remove("on"), action ? 7000 : 2600);
+  timer = setTimeout(() => box.classList.remove("on"), action || text.length > 30 ? 7000 : 2600);
 }
 
 export function sheet(title, ...children) {

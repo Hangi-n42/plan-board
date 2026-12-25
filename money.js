@@ -1,8 +1,7 @@
 // 간편 정산. 쓴 돈은 비공개 저장소에만 저장되고 공개 자료에는 들어가지 않는다.
-import { dateLabel, FOR_OTHER, num, settle, today } from "./logic.js";
-import { h, icon, segments, title, won, yen } from "./ui.js";
+import { budgetOf, dateLabel, FOR_OTHER, num, settle, SPEND, today } from "./logic.js";
+import { h, icon, segments, title, toast, won, yen } from "./ui.js";
 
-const KINDS = ["밥", "간식", "교통", "숙소", "입장료", "쇼핑", "기타"];
 
 export function money(app, root) {
   if (!app.canEdit) {
@@ -11,9 +10,43 @@ export function money(app, root) {
       h("p", {}, h("button", { className: "main", onclick: app.settings }, "고치기 켜기"))));
   }
   const rate = num(app.extras.rates.at(-1)?.krw_per_100jpy), list = app.trip.expenses ?? [];
-  const sum = settle(list, rate);
+  const sum = settle(list, rate), b = budget(app);
   root.replaceChildren(h("div", { className: "page" }, h("h1", {}, "쓴 돈"),
-    h("div", { className: "two" }, h("div", {}, result(sum), entry(app, sum, rate)), history(app, list, rate))));
+    b && left(b), h("div", { className: "two" }, h("div", {}, entry(app, sum, rate), result(sum)), h("div", {}, b && versus(app, b), history(app, list, rate)))));
+}
+
+// 지금 기준으로 삼은 일정의 예상 비용과 쓴 돈. 환율이 없으면 계산하지 않는다.
+export function budget(app, now = today()) {
+  const plan = app.trip.plans.find((p) => p.id === app.trip.activePlan) ?? app.trip.plans[0], rate = num(app.extras.rates.at(-1)?.krw_per_100jpy);
+  return app.canEdit && plan && rate ? budgetOf(plan, app.trip.expenses ?? [], { rate, now, limit: num(limitOf(app)?.amount) }) : null;
+}
+const limitOf = (app) => (app.trip.budget ?? []).find((b) => b.id === "limit");
+
+export function left(b) {
+  const on = b.today, over = (on ? b.left : b.rest) < 0, n = Math.abs(on ? b.left : b.rest);
+  return h("section", { className: `left ${over ? "over" : ""}` },
+    h("p", {}, on ? (over ? "오늘까지 둘이 넘게 쓴 돈" : "오늘 둘이 더 쓸 수 있는 돈") : over ? "예산을 넘은 돈" : "둘이 현지에서 쓸 수 있는 돈"),
+    h("strong", {}, won(n)),
+    meter(b.used, b.total),
+    h("p", { className: "muted" }, `${won(b.total)} 가운데 ${won(b.used)} 썼어요.${on ? ` 오늘은 ${won(b.usedToday)}.` : ""}${on && !over ? " 남은 날에 쓰기로 한 돈은 빼 뒀어요." : ""}`));
+}
+const meter = (n, all) => h("span", { className: `meter ${n > all ? "over" : ""}`, "aria-hidden": "true" }, h("i", { css: { width: `${all ? Math.min(100, (n / all) * 100) : 0}%` } }));
+
+function versus(app, b) {
+  const old = limitOf(app), input = h("input", { id: "m-limit", inputMode: "numeric", autocomplete: "off", value: app.ui.limit ?? old?.amount ?? "", placeholder: String(Math.round(b.planned)), oninput: (ev) => { app.ui.limit = ev.target.value; } });
+  return h("section", {}, title("예상과 비교"),
+    h("ul", { className: "versus" }, b.kinds.map((k) => h("li", {}, h("div", {}, h("b", {}, k.kind), h("span", {}, `${won(k.spent)} / ${k.expect ? won(k.expect) : "예상 없음"}`)), meter(k.spent, k.expect)))),
+    h("p", { className: "muted" }, "두 사람 몫이에요. 예상은 지금 정한 일정에 적힌 비용이라 쇼핑과 간식은 거의 들어 있지 않아요."),
+    h("details", {}, h("summary", {}, old ? "정한 예산 바꾸기" : "예산을 직접 정하기"),
+      h("form", { onsubmit: (ev) => {
+        ev.preventDefault();
+        const n = num(input.value), at = { list: "budget" };
+        if (input.value.trim() && !(n > 0)) return toast("금액을 숫자로 적어 주세요");
+        app.ui.limit = undefined;
+        if (n) app.quickSave({ action: "save", at, base: old ?? null, item: { id: "limit", amount: String(n) } }, "예산 정하기", () => toast("예산을 정했어요"));
+        else if (old) app.quickSave({ action: "delete", at, base: old, item: old }, "예산 지우기", () => toast("일정의 예상 비용으로 계산해요"));
+      } }, h("label", { htmlFor: "m-limit" }, "둘이 현지에서 쓸 돈 (원, 숙소와 항공권 빼고)", input), h("button", {}, "정하기")),
+      h("p", { className: "muted" }, "비워 두면 일정에 적힌 비용을 예산으로 봐요.")));
 }
 
 function result(sum) {
@@ -28,7 +61,7 @@ function result(sum) {
 
 function entry(app, sum, rate) {
   // 저장하지 않은 입력은 화면을 다시 그려도 남긴다.
-  const draft = (app.ui.spend ??= { amount: "", text: "", currency: "JPY", split: "", paidBy: app.me.name, date: "" });
+  const draft = (app.ui.spend ??= { amount: "", text: "", currency: "JPY", split: "", kind: "먹는 것", paidBy: app.me.name, date: "" });
   const people = [...new Set([app.me.name, ...sum.names, ...(app.trip.votes ?? []).map((v) => v.by)])].slice(0, 3);
   const set = (change) => { Object.assign(draft, change); app.render(); };
   const preview = h("p", { className: "muted", "aria-live": "polite" });
@@ -45,7 +78,7 @@ function entry(app, sum, rate) {
       ev.preventDefault();
       if (!(num(draft.amount) > 0)) { message.textContent = "금액을 숫자로 적어 주세요."; return; }
       button.disabled = true;
-      const item = { id: crypto.randomUUID(), text: draft.text.trim() || "기타", amount: String(num(draft.amount)), currency: draft.currency, paidBy: draft.paidBy.trim(), date: draft.date || today(), split: draft.split };
+      const item = { id: crypto.randomUUID(), text: draft.text.trim() || draft.kind, kind: draft.kind, amount: String(num(draft.amount)), currency: draft.currency, paidBy: draft.paidBy.trim(), date: draft.date || today(), split: draft.split };
       if (draft.currency === "JPY" && rate) item.rate = String(rate);
       try {
         await app.save({ action: "save", at: { list: "expenses" }, item, base: null }, "쓴 돈 추가");
@@ -58,8 +91,8 @@ function entry(app, sum, rate) {
     } },
       segments("통화", [["JPY", "엔"], ["KRW", "원"]], draft.currency, (v) => set({ currency: v })),
       h("label", { htmlFor: "m-amount" }, "금액", h("input", { id: "m-amount", inputMode: "decimal", autocomplete: "off", value: draft.amount, required: true, oninput: bind("amount") })), preview,
-      h("label", { htmlFor: "m-text" }, "무엇에 썼나요", h("input", { id: "m-text", value: draft.text, maxLength: 60, autocomplete: "off", oninput: bind("text") })),
-      h("div", { className: "chips" }, KINDS.map((k) => h("button", { type: "button", "aria-pressed": String(draft.text === k), onclick: () => set({ text: k }) }, k))),
+      h("div", { className: "chips", role: "group", "aria-label": "종류" }, SPEND.map((k) => h("button", { type: "button", "aria-pressed": String(draft.kind === k), onclick: () => set({ kind: k }) }, k))),
+      h("label", { htmlFor: "m-text" }, "무엇에 썼나요 (비워도 돼요)", h("input", { id: "m-text", value: draft.text, maxLength: 60, autocomplete: "off", oninput: bind("text") })),
       h("label", { htmlFor: "m-by" }, "낸 사람", h("input", { id: "m-by", value: draft.paidBy, maxLength: 20, required: true, autocomplete: "off", oninput: bind("paidBy") })),
       people.length > 1 && h("div", { className: "chips" }, people.map((n) => h("button", { type: "button", "aria-pressed": String(draft.paidBy === n), onclick: () => set({ paidBy: n }) }, n))),
       segments("나누는 방법", [["", "반반"], [FOR_OTHER, "상대 몫을 대신 냄"]], draft.split, (v) => set({ split: v })),

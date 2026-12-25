@@ -1,9 +1,9 @@
 // 화면과 상관없는 계산만 모은 파일.
 
-export const LISTS = ["decisions", "bookings", "packing", "expenses", "targets", "votes"];
+export const LISTS = ["decisions", "bookings", "packing", "expenses", "targets", "votes", "budget", "journal"];
 
 export function blankTrip() {
-  return { version: 1, activePlan: "", plans: [], decisions: [], bookings: [], packing: [], expenses: [], targets: [], votes: [] };
+  return { version: 1, activePlan: "", plans: [], decisions: [], bookings: [], packing: [], expenses: [], targets: [], votes: [], budget: [], journal: [] };
 }
 
 export function getList(trip, at) {
@@ -159,6 +159,44 @@ export function settle(expenses, rate) {
   const names = Object.keys(paid).sort((a, b) => net[b] - net[a]);
   const owe = names.length && names.length <= 2 ? Math.round(net[names[0]] - (net[names[1]] ?? 0)) : 0;
   return { total, paid, names, skipped, owe: owe ? { to: names[0], from: names[1] ?? "", amount: owe } : null };
+}
+
+// ---------- 예산 ----------
+
+export const SPEND = ["먹는 것", "교통", "구경", "쇼핑", "숙소", "항공권", "기타"];
+const PAID_AHEAD = ["숙소", "항공권"]; // 하루하루 쓰는 돈이 아니라서 오늘 쓸 돈에서는 뺀다
+const SPEND_OF_ICON = { utensils: "먹는 것", "bed-double": "숙소", plane: "항공권", "train-front": "교통", bus: "교통", luggage: "교통", "shopping-bag": "쇼핑" };
+const SPEND_WORDS = [[/밥|간식|점심|저녁|아침|술|카페|커피/, "먹는 것"], [/교통|버스|지하철|택시|기차|열차/, "교통"], [/숙소|호텔/, "숙소"], [/항공|비행기/, "항공권"], [/입장/, "구경"], [/쇼핑|선물|기념품/, "쇼핑"]];
+export const spendKind = (e) => e.kind || (SPEND_WORDS.find(([re]) => re.test(e.text ?? ""))?.[1] ?? "기타");
+
+// 두 사람의 예상 비용과 쓴 돈(원). left는 오늘 더 쓸 수 있는 돈으로, 남은 날에 쓰기로 한 돈은 빼 둔다.
+// limit이 있으면 숙소와 항공권을 뺀 전체 예산을 그 금액으로 본다.
+export function budgetOf(plan, expenses, { rate, now, limit }) {
+  const krw = (e) => num(e.amount) * (e.currency === "JPY" ? (num(e.rate) ?? rate) / 100 : 1);
+  const zero = () => Object.fromEntries(SPEND.map((k) => [k, 0]));
+  const expect = zero(), spent = zero(), days = plan.days.map((d) => ({ date: d.date, title: d.title, expect: 0, spent: 0 }));
+  plan.days.forEach((d, i) => {
+    for (const item of d.items ?? []) {
+      const kind = SPEND_OF_ICON[kindOf(item.title)] ?? "구경", cost = (num(item.cost) ?? 0) * 2 * rate / 100;
+      expect[kind] += cost;
+      if (!PAID_AHEAD.includes(kind)) days[i].expect += cost;
+    }
+  });
+  let used = 0, usedToday = 0;
+  for (const e of expenses) {
+    const kind = spendKind(e), cost = krw(e);
+    if (!cost) continue;
+    spent[kind] += cost;
+    if (PAID_AHEAD.includes(kind)) continue;
+    used += cost;
+    if (e.date === now) usedToday += cost;
+    const day = days.find((d) => d.date === e.date);
+    if (day) day.spent += cost;
+  }
+  const planned = days.reduce((sum, d) => sum + d.expect, 0), total = limit || planned;
+  const later = days.filter((d) => d.date > now).reduce((sum, d) => sum + d.expect, 0);
+  return { total, planned, used, usedToday, rest: total - used, left: total - used - later, days, today: days.find((d) => d.date === now) ?? null,
+    kinds: SPEND.map((kind) => ({ kind, expect: expect[kind], spent: spent[kind] })).filter((k) => k.expect || k.spent) };
 }
 
 // ---------- 일정 항목의 종류 (아이콘) ----------

@@ -441,3 +441,57 @@ textarea { resize: vertical; }
 .log-detail dd { margin: 0; }
 del { color: var(--dim); }
 ins { text-decoration: none; font-weight: 600; background: var(--low); padding-inline: 4px; border-radius: 3px; }
+
+/* 자동 점검 */
+.flag { font-weight: 600; }
+.flag.bad { color: var(--red) !important; }
+.flag.warn { color: light-dark(#8a5a00, #f0bf5f) !important; }
+.flag.note { color: var(--dim) !important; }
+.checks { margin-bottom: 24px; border-radius: 12px; background: var(--soft); }
+.checks.ok { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 14px; font-weight: 600; color: var(--good); }
+.checks summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 52px; padding: 10px 16px; cursor: pointer; font-size: 14px; }
+.checks summary b { font-size: 16px; }
+.checks li button { display: grid; grid-template-columns: 74px minmax(0, 1fr) 20px; gap: 10px; width: 100%; padding: 12px 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; font-weight: 400; }
+.checks li .flag { font-size: 14px; }
+.checks li strong { font-weight: 600; }
+.checks li small { display: block; font-size: 14px; color: var(--dim); }
+
+/* 예산 */
+.left { margin-bottom: 32px; padding: 20px; border-radius: 12px; background: var(--soft); }
+.left > strong { display: block; font-size: 40px; line-height: 1.25; font-weight: 800; letter-spacing: -.03em; }
+.left.over > strong { color: var(--red); }
+.left p:first-child { font-weight: 600; }
+.meter { display: block; height: 8px; margin-block: 8px; border-radius: 4px; background: light-dark(#d5dfe8, #31445a); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--good); }
+.meter.over i { background: var(--red); }
+.versus li > div { display: flex; justify-content: space-between; gap: 12px; }
+.versus li { padding-block: 6px; }
+.versus span { font-size: 14px; }
+details > summary { cursor: pointer; }
+section > details { margin-top: 12px; }
+section > details > summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.today-money .left { margin-bottom: 12px; }
+
+/* 여행 기록 */
+.shots { display: grid; gap: 4px; border-radius: 12px; overflow: hidden; }
+.shots button { padding: 0; border: 0; border-radius: 0; }
+.shots .photo { width: 100%; aspect-ratio: 4 / 3; }
+.shots.n2, .shots.n3 { grid-template-columns: 1fr 1fr; }
+.shots.n3 button:first-child { grid-column: 1 / -1; }
+.memory + .memory { margin-top: 24px; }
+.memory-text { padding-top: 10px; }
+.memory-text p { font-size: 18px; font-weight: 600; }
+.memory-text small { display: flex; gap: 12px; color: var(--dim); }
+.memory-text small button { min-height: 44px; margin-block: -8px; }
+dialog > .photo { border-radius: 10px; }
+dialog > .photo img { object-fit: contain; max-height: 70dvh; }
+.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.picks > div { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; }
+.picks img, .picks .photo { width: 100%; height: 100%; object-fit: cover; }
+.picks > div > button { position: absolute; right: 0; bottom: 0; min-height: 44px; padding: 0 12px; border: 0; background: #0b1622b3; color: #fff; border-radius: 10px 0 0; }
+.picks .add-photo { display: grid; place-content: center; justify-items: center; aspect-ratio: 1; border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; }
+.file { position: absolute; width: 1px !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; opacity: 0; }
+.file:focus-visible ~ * { outline: none; }
+label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: start; gap: 10px; }
+.switch input { width: 22px; height: 22px; margin: 0; accent-color: var(--good); }
+.switch small { display: block; font-weight: 400; color: var(--dim); }

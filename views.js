@@ -1,12 +1,14 @@
 import {
   bestSeller, buySignals, byTime, cardsFor, clock, dayRoutes, dayState, dayWeather, duration, isMove, mapLinks, calendar, countdown, dateLabel, dayCost, daysBetween, faresByRoute, isDate, kindOf,
-  lowHistory, manwon, num, openState, photosForDays, planCost, planDates, priceLevel, today,
+  lowHistory, manwon, num, photosForDays, planCost, planDates, priceLevel, today,
 } from "./logic.js";
 import { cardRows } from "./cards.js";
+import { journal } from "./journal.js";
 import { compare } from "./compare.js";
 import { food, planB } from "./food.js";
+import { checkPlan, LEVELS } from "./check.js";
 import { history } from "./history.js";
-import { money } from "./money.js";
+import { budget, left, money } from "./money.js";
 import { $, external, h, icon, isApple, link, photo, s, segments, title, won, yen } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -140,7 +142,7 @@ function onTrip(app, p, { date, minute }) {
   const rest = s.later.filter((x) => x !== s.ride && x !== s.next);
   // 지금과 다음 일정에서 쓸 만한 카드
   const soon = [...new Set([s.now, s.next, s.ride].flatMap((x) => (x ? cardsFor(x.item, app.extras.phrases) : [])))].slice(0, 5);
-  const riding = s.now && isMove(s.now.item);
+  const riding = s.now && isMove(s.now.item), purse = budget(app, date);
   return [
     h("section", { className: "today-head" }, photo(photosForDays(p.days, app.extras.photos)[day.id], "cover"),
       h("div", { className: "hero-text" }, h("p", { className: "when" }, `${i + 1}일차, ${dateLabel(day.date)} ${hhmm(minute)}`), h("h1", {}, day.title))),
@@ -155,7 +157,7 @@ function onTrip(app, p, { date, minute }) {
           : h("div", { className: "now-item" }, h("p", {}, "지금"), h("h2", {}, s.next ? "비어 있는 시간이에요" : "오늘 일정이 끝났어요")),
         s.next && s.next !== s.ride && line(`다음, ${hhmm(s.next.start)} (${duration(s.next.start - minute)} 뒤)`, s.next),
         !s.next && s.stay && line("오늘 밤", { item: s.stay })),
-      app.canEdit && h("section", {}, h("a", { className: "button", href: "#/money" }, icon("wallet"), "쓴 돈 적기")),
+      app.canEdit && h("section", { className: "today-money" }, purse && left(purse), h("a", { className: "button", href: "#/money" }, icon("wallet"), "쓴 돈 적기")),
       soon.length > 0 && h("section", {}, title("보여 줄 일본어", link("#/cards", "모두 보기")), cardRows(soon)),
       h("section", {}, title("날씨와 옷차림"), wear(day, app.extras)),
       rest.length > 0 && h("section", {}, title("그다음 일정", link(`#/plan/${day.id}`, "하루 전체")),
@@ -251,6 +253,7 @@ function plan(app, root, arg) {
   const photos = photosForDays(p.days, extras.photos);
   const total = f.totalFor(p);
   const active = p.id === f.plan.id;
+  const issues = checkPlan(p, extras);
   root.replaceChildren(h("div", { className: "page plan" },
     h("aside", {},
       h("h1", {}, "일정"),
@@ -265,7 +268,7 @@ function plan(app, root, arg) {
       trip.plans.length > 1 && h("p", {}, h("a", { className: "button", href: "#/compare" }, "두 안 비교하기")),
       h("nav", { className: "day-nav", "aria-label": "날짜로 이동" }, p.days.map((d, i) =>
         h("button", { onclick: () => jump(d.id) }, h("b", {}, isDate(d.date) ? dateLabel(d.date) : `${i + 1}일차`), h("span", {}, d.title))))),
-    h("div", { className: "days" }, p.days.map((d, i) => h("section", { className: "day", id: `day-${d.id}`, "aria-label": `${i + 1}일차 ${d.title}` },
+    h("div", { className: "days" }, checks(app, p, issues), p.days.map((d, i) => h("section", { className: "day", id: `day-${d.id}`, "aria-label": `${i + 1}일차 ${d.title}` },
       h("div", { className: "day-head" }, photo(photos[d.id], "cover"),
         h("div", {}, h("p", {}, `${i + 1}일차, ${dateLabel(d.date)}`), h("h2", {}, d.title), d.stay && h("p", {}, icon("bed-double"), `${d.stay} 숙박`))),
       wear(d, extras),
@@ -274,7 +277,7 @@ function plan(app, root, arg) {
         return h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: d.id }, item) },
           h("time", {}, from, to && h("small", {}, to)),
           h("span", { className: "dot" }, icon(kindOf(item.title))),
-          h("span", { className: "what" }, h("strong", {}, item.title), openState(item, d.date, extras.restaurants) === "closed" && h("small", { className: "closed" }, "이날 쉬는 가게예요"), item.note && h("small", {}, item.note)),
+          h("span", { className: "what" }, h("strong", {}, item.title), issues.filter((x) => x.day === d.id && x.id === item.id).map((x) => h("small", { className: `flag ${x.level}` }, x.text)), item.note && h("small", {}, item.note)),
           num(item.cost) !== null && h("span", { className: "cost" }, yen(num(item.cost)))),
           pinLink(item, extras.places), planB(item, d.date, extras));
       })),
@@ -284,6 +287,15 @@ function plan(app, root, arg) {
         h("span", {}, `이날 1인 ${yen(dayCost(d))}`)))))));
   if (arg && ui.jumped !== arg) { ui.jumped = arg; requestAnimationFrame(() => jump(arg)); }
   if (!arg) ui.jumped = "";
+}
+// 자동 점검 결과. 누르면 그 일정을 열어 바로 고친다.
+function checks(app, p, issues) {
+  if (!issues.length) return h("p", { className: "checks ok" }, icon("check"), "자동 점검에서 겹치거나 쉬는 곳이 없었어요.");
+  const n = (level) => issues.filter((x) => x.level === level).length;
+  return h("details", { className: "checks", open: n("bad") > 0 },
+    h("summary", {}, h("b", {}, "자동 점검"), Object.keys(LEVELS).filter(n).map((l) => h("span", { className: `flag ${l}` }, `${LEVELS[l]} ${n(l)}`))),
+    h("ul", {}, issues.map((x) => h("li", {}, h("button", { onclick: () => app.edit({ plan: p.id, day: x.day }, x.item) },
+      h("span", { className: `flag ${x.level}` }, `${dateLabel(x.date)} ${(x.item.time ?? "").split("~")[0]}`), h("span", {}, h("strong", {}, x.item.title), h("small", {}, x.text)), icon("chevron-right"))))));
 }
 function pinLink(item, places) {
   const [first] = mapLinks(item, places);
@@ -517,7 +529,7 @@ function article(app, html, from, published) {
   return el;
 }
 
-export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, history, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
+export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, history, journal, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
   if (k !== "docs") { root.dataset.view = k; docId++; }
   view(app, root, arg);
 }]));
