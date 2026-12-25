@@ -46,6 +46,7 @@ export function applyChange(trip, { action, at, item, base, index, changes }) {
   }
   if (!base) {
     if (i < 0) list.splice(index ?? list.length, 0, item);
+    else if (!same(list[i], item)) throw new Conflict(list[i]); // 저장됐는데 응답만 끊긴 뒤 다시 저장할 때는 같은 항목이라 그냥 지나간다
     return next;
   }
   if (i < 0) throw new Conflict(null);

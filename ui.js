@@ -60,8 +60,18 @@ export function toast(text, action, run) {
   timer = setTimeout(() => box.classList.remove("on"), action || text.length > 30 ? 7000 : 2600);
 }
 
+// 적던 내용이 있으면 닫는 방법을 알려 주고 true
+export function keepOpen() {
+  const dialog = $("dialog");
+  if (!dialog.dataset.typed) return false;
+  if (!$("typed-notice")) dialog.querySelector(".sheet-head").after(h("p", { id: "typed-notice", role: "alert", className: "error" }, "적던 내용이 있어요. 저장하지 않고 닫으려면 위의 ‘닫기’를 누르세요."));
+  dialog.scrollTo({ top: 0 });
+  return true;
+}
+
 export function sheet(title, ...children) {
   const dialog = $("dialog");
+  delete dialog.dataset.typed;
   dialog.replaceChildren(
     h("div", { className: "sheet-head" }, h("h2", { id: "dialog-title" }, title),
       h("button", { type: "button", className: "ghost", "aria-label": "닫기", onclick: () => dialog.close() }, "닫기")),

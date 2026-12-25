@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -17,6 +17,12 @@ test("내 화면이 옛것이어도 다른 항목은 덮지 않고, 같은 항�
   items(latest)[0].title = "친구가 먼저";
   assert.throws(() => applyChange(latest, { action: "save", at, base, item: { ...base, title: "아침" } }), Conflict);
   assert.throws(() => applyChange(latest, { action: "delete", at, base }), Conflict);
+});
+
+test("응답만 끊긴 새 항목을 다시 저장해도 하나만 남고, 내용이 다르면 알린다", () => {
+  const trip = { ...blankTrip(), expenses: [{ id: "x", amount: "1000" }] }, at = { list: "expenses" };
+  assert.equal(applyChange(trip, { action: "save", at, base: null, item: { id: "x", amount: "1000" } }).expenses.length, 1);
+  assert.throws(() => applyChange(trip, { action: "save", at, base: null, item: { id: "x", amount: "2000" } }), Conflict);
 });
 
 test("지운 항목은 있던 자리로 되돌아온다", () => {

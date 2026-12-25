@@ -1,6 +1,6 @@
 import { applyChange, blankTrip, clock, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
-import { $, external, h, icon, isApple, photo, sheet, toast } from "./ui.js";
+import { $, external, h, icon, isApple, keepOpen, photo, sheet, toast } from "./ui.js";
 import { checkDay } from "./check.js";
 import { cardsBlock } from "./cards.js";
 import { FIELDS, TITLES } from "./fields.js";
@@ -162,12 +162,12 @@ function edit(at, base, draft) {
     inputs[name] = el;
     return h("label", { htmlFor: el.id }, label, el);
   });
-  const notice = h("div", { role: "alert" });
+  const notice = h("div", { role: "alert" }), id = base?.id ?? crypto.randomUUID(); // 다시 눌러도 같은 항목이 두 개 생기지 않게
   const main = h("button", { className: "main" }, "저장");
   const buttons = h("div", { className: "buttons" }, main);
   const submit = async (action) => {
     for (const b of buttons.children) b.disabled = true;
-    const item = { ...(base ?? { id: crypto.randomUUID() }) };
+    const item = { ...(base ?? { id }) };
     if (!base && ["decisions", "packing"].includes(kind)) item.done = false;
     for (const [k, el] of Object.entries(inputs)) if (el.value.trim() || k !== "place" || base?.place) item[k] = el.value.trim();
     const label = item.title || item.text;
@@ -185,6 +185,7 @@ function edit(at, base, draft) {
         toast(wrong ? `저장했어요. 그런데 ${wrong.text}` : "저장했어요");
       }
     } catch (e) {
+      if (!base && e instanceof Conflict && e.current) { base = e.current; return submit(action); } // 응답만 끊겨 이미 저장된 새 항목
       if (e instanceof Conflict && e.current) {
         const now = e.current;
         base = now;
@@ -382,7 +383,10 @@ addEventListener("hashchange", () => {
   scrollTo(0, 0);
 });
 $("skip").addEventListener("click", (e) => { e.preventDefault(); $("main").focus(); });
-$("dialog").addEventListener("click", (e) => { if (e.target === $("dialog")) $("dialog").close(); });
+// 적던 내용이 있으면 바깥을 누르거나 뒤로 가도 바로 닫지 않는다.
+$("dialog").addEventListener("click", (e) => { if (e.target === $("dialog") && !keepOpen()) $("dialog").close(); });
+$("dialog").addEventListener("cancel", (e) => { if (e.target === $("dialog") && keepOpen()) e.preventDefault(); });
+$("dialog").addEventListener("input", (e) => { if (e.target.form) $("dialog").dataset.typed = "1"; });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 // 여행 중에는 남은 시간이 1분마다 바뀐다.
 let shownAt = clock();

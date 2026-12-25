@@ -1,5 +1,5 @@
 // 간편 정산. 쓴 돈은 비공개 저장소에만 저장되고 공개 자료에는 들어가지 않는다.
-import { budgetOf, dateLabel, FOR_OTHER, num, settle, SPEND, today } from "./logic.js";
+import { budgetOf, Conflict, dateLabel, FOR_OTHER, num, settle, SPEND, today } from "./logic.js";
 import { h, icon, segments, title, toast, won, yen } from "./ui.js";
 
 
@@ -72,22 +72,25 @@ function entry(app, sum, rate) {
   show();
   const bind = (key) => (ev) => { draft[key] = ev.target.value; show(); };
   const button = h("button", { className: "main" }, "적기");
-  const message = h("p", { role: "alert", className: "error" });
+  button.disabled = Boolean(draft.busy);
+  const message = h("p", { role: "alert", className: "error" }, draft.error);
   return h("section", {}, title("새로 적기"),
     h("form", { onsubmit: async (ev) => {
       ev.preventDefault();
       if (!(num(draft.amount) > 0)) { message.textContent = "금액을 숫자로 적어 주세요."; return; }
-      button.disabled = true;
-      const item = { id: crypto.randomUUID(), text: draft.text.trim() || draft.kind, kind: draft.kind, amount: String(num(draft.amount)), currency: draft.currency, paidBy: draft.paidBy.trim(), date: draft.date || today(), split: draft.split };
+      if (draft.busy) return;
+      // 저장하는 동안 화면이 다시 그려지므로 상태를 draft에 둔다. id를 그대로 써서, 응답만 끊긴 뒤 다시 눌러도 두 번 적히지 않는다.
+      Object.assign(draft, { busy: true, error: "", id: draft.id ?? crypto.randomUUID() });
+      const item = { id: draft.id, text: draft.text.trim() || draft.kind, kind: draft.kind, amount: String(num(draft.amount)), currency: draft.currency, paidBy: draft.paidBy.trim(), date: draft.date || today(), split: draft.split };
       if (draft.currency === "JPY" && rate) item.rate = String(rate);
       try {
-        await app.save({ action: "save", at: { list: "expenses" }, item, base: null }, "쓴 돈 추가");
+        const put = (base) => app.save({ action: "save", at: { list: "expenses" }, item, base }, "쓴 돈 추가");
+        await put(null).catch((e) => { if (e instanceof Conflict && e.current) return put(e.current); throw e; }); // 이미 저장된 것을 고쳐서 다시 눌렀다
         app.ui.spend = null;
-        app.render();
       } catch (e) {
-        message.textContent = `저장하지 못했어요. 적은 내용은 그대로 있어요. ${app.explain(e)}`;
-        button.disabled = false;
+        Object.assign(draft, { busy: false, error: `저장하지 못했어요. 적은 내용은 그대로 있고, 다시 눌러도 두 번 적히지 않아요. ${app.explain(e)}` });
       }
+      app.render();
     } },
       segments("통화", [["JPY", "엔"], ["KRW", "원"]], draft.currency, (v) => set({ currency: v })),
       h("label", { htmlFor: "m-amount" }, "금액", h("input", { id: "m-amount", inputMode: "decimal", autocomplete: "off", value: draft.amount, required: true, oninput: bind("amount") })), preview,

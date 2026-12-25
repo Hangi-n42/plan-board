@@ -53,7 +53,7 @@ export function journal(app, root) {
 // old가 있으면 고치기
 export function write(app, date, old = null) {
   let photos = (old?.photos ?? []).map((path) => ({ path })), busy = false;
-  const at = { list: "journal" };
+  const at = { list: "journal" }, id = old?.id ?? crypto.randomUUID(); // 다시 눌러도 같은 기록이 두 개 생기지 않게
   const message = h("p", { role: "alert", className: "error" }), grid = h("div", { className: "picks" });
   const button = h("button", { className: "main" }, "저장"), when = h("input", { id: "j-date", type: "date", required: true, value: old?.date ?? date });
   const text = h("input", { id: "j-text", maxLength: 100, value: old?.text ?? "", autocomplete: "off", placeholder: "오늘 가장 기억나는 것" });
@@ -78,7 +78,6 @@ export function write(app, date, old = null) {
     busy = button.disabled = true;
     message.textContent = "";
     try {
-      const id = old?.id ?? crypto.randomUUID();
       for (const [i, p] of photos.entries()) {
         if (p.path) continue; // 올리다 끊겼으면 이미 올린 사진은 건너뛴다
         button.textContent = `사진 올리는 중 ${i + 1}/${photos.length}`;
