@@ -128,6 +128,18 @@ export class GitHub {
     return run;
   }
 
+  // 계획 파일이 바뀐 기록. 새것부터 page쪽씩
+  async history(page = 1) {
+    const list = await (await this.call(`/repos/${this.repo}/commits?path=${FILE}&per_page=20&page=${page}`)).json();
+    return list.map((c) => ({ sha: c.sha, parent: c.parents[0]?.sha, message: c.commit.message, at: c.commit.committer.date }));
+  }
+
+  async tripAt(sha) {
+    if (!sha) return blankTrip();
+    try { return JSON.parse(await (await this.call(`${this.file(FILE)}?ref=${sha}`, { accept: "application/vnd.github.raw+json" })).text()); }
+    catch (e) { if (e.status === 404) return blankTrip(); throw e; }
+  }
+
   async docs() {
     const text = await this.keep(`tree`, async () =>
       (await this.call(`/repos/${this.repo}/git/trees/HEAD?recursive=1`)).text());

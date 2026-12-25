@@ -422,3 +422,22 @@ textarea { resize: vertical; }
 }
 @media (min-width: 1160px) { .days-strip { grid-auto-columns: minmax(165px, 1fr); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* 변경 기록 */
+.narrow { max-width: 760px; }
+.log { margin-block: 20px; }
+.log-day { padding: 20px 0 6px; font-weight: 700; }
+.log li > button { display: grid; grid-template-columns: 36px minmax(0, 1fr) 20px; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+.log small { display: block; font-weight: 400; font-size: 13px; color: var(--dim); }
+.log strong { font-weight: 600; }
+.log button[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.who { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--deep); color: #fff; }
+.who.auto { background: var(--soft); color: var(--dim); }
+.who .icon { width: 16px; height: 16px; }
+.log-detail { display: grid; gap: 14px; justify-items: start; padding: 4px 0 20px 48px; }
+.log-detail section { margin: 0; display: grid; gap: 8px; justify-items: start; }
+.log-detail dl { display: grid; gap: 6px; }
+.log-detail dt { font-size: 13px; color: var(--dim); }
+.log-detail dd { margin: 0; }
+del { color: var(--dim); }
+ins { text-decoration: none; font-weight: 600; background: var(--low); padding-inline: 4px; border-radius: 3px; }

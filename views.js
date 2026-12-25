@@ -5,6 +5,7 @@ import {
 import { cardRows } from "./cards.js";
 import { compare } from "./compare.js";
 import { food, planB } from "./food.js";
+import { history } from "./history.js";
 import { money } from "./money.js";
 import { $, external, h, icon, isApple, link, photo, s, segments, title, won, yen } from "./ui.js";
 
@@ -516,7 +517,7 @@ function article(app, html, from, published) {
   return el;
 }
 
-export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
+export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, history, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
   if (k !== "docs") { root.dataset.view = k; docId++; }
   view(app, root, arg);
 }]));

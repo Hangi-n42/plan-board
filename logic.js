@@ -27,9 +27,11 @@ export const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(ca
 
 // 최신 데이터에 "항목 하나의 변경"만 얹는다. 다른 사람이 다른 항목을 바꾼 것은 그대로 남는다.
 // base: 고치기 시작할 때 보던 항목. 새 항목이면 null.
-export function applyChange(trip, { action, at, item, base, index }) {
+export function applyChange(trip, { action, at, item, base, index, changes }) {
+  if (action === "all") return changes.reduce(applyChange, trip); // 여러 개를 한 번에. 하나라도 안 되면 모두 하지 않는다.
   const next = structuredClone(trip);
   if (action === "activePlan") {
+    if (base && ![base, item].includes(next.activePlan)) throw new Conflict(next.activePlan);
     next.activePlan = item;
     return next;
   }
@@ -50,6 +52,50 @@ export function applyChange(trip, { action, at, item, base, index }) {
   if (!same(list[i], base) && !same(list[i], item)) throw new Conflict(list[i]);
   list[i] = item;
   return next;
+}
+
+// ---------- 변경 기록 ----------
+
+// 두 시점 사이에 바뀐 항목. at은 applyChange에 그대로 넣는 자리다.
+export function diffTrips(before, after) {
+  const out = [];
+  const lists = (trip) => [
+    ...LISTS.map((list) => ({ at: { list }, items: trip[list] ?? [] })),
+    ...(trip.plans ?? []).flatMap((p) => (p.days ?? []).map((d) => ({ at: { plan: p.id, day: d.id }, where: { plan: p.name, date: d.date }, items: d.items ?? [] }))),
+  ];
+  const key = (l) => JSON.stringify(l.at), old = new Map(lists(before).map((l) => [key(l), l]));
+  for (const now of lists(after)) {
+    const was = old.get(key(now));
+    old.delete(key(now));
+    const row = { at: now.at, where: now.where, ...(!was && { whole: true }) };
+    for (const [index, x] of (was?.items ?? []).entries()) {
+      const y = now.items.find((i) => i.id === x.id);
+      if (!y) out.push({ ...row, before: x, after: null, index });
+      else if (!same(x, y)) out.push({ ...row, before: x, after: y });
+    }
+    for (const y of now.items) if (!was?.items.some((i) => i.id === y.id)) out.push({ ...row, before: null, after: y });
+  }
+  for (const gone of old.values()) for (const [index, x] of gone.items.entries()) out.push({ at: gone.at, where: gone.where, whole: true, before: x, after: null, index });
+  if (before.activePlan !== after.activePlan && before.activePlan) out.push({ activePlan: true, before: before.activePlan, after: after.activePlan });
+  return out;
+}
+
+// 그 변경만 거꾸로 하는 변경. 그 뒤에 다른 항목을 고친 것은 건드리지 않는다.
+export function inverse(d) {
+  if (d.activePlan) return { action: "activePlan", item: d.before, base: d.after };
+  if (!d.before) return { action: "delete", at: d.at, item: d.after, base: d.after };
+  return { action: "save", at: d.at, item: d.before, base: d.after, index: d.index };
+}
+// 지금 되돌릴 수 있는지. done: 이미 그전 상태, changed: 그 뒤에 또 바뀜
+export function undoState(trip, changes) {
+  try { return same(applyChange(trip, { action: "all", changes }), trip) ? "done" : "ready"; }
+  catch (e) { if (e instanceof Conflict) return "changed"; throw e; }
+}
+
+// 사이트에서 저장한 기록은 "이름: 내용" 꼴이다. 나머지는 자료를 정리하며 바뀐 것이다.
+export function commitLabel(message) {
+  const line = message.split("\n")[0], m = /^([^:]{1,20}): (.+)$/.exec(line);
+  return m ? { by: m[1], text: m[2] } : { by: "", text: line };
 }
 
 // 시각이 없는 항목은 적힌 자리(바로 앞 항목 뒤)에 그대로 둔다.

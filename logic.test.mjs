@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally } from "./logic.js";
+import { applyChange, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -145,4 +145,25 @@ test("일본어 카드: 일정 제목에 맞는 것만", () => {
   assert.deepEqual(cardsFor({ title: "점심: 국수" }, phrases).map((c) => c.ko), ["1", "3"]);
   assert.deepEqual(cardsFor(null, phrases), []);
   assert.deepEqual(cardsFor({ title: "버스" }, null), []);
+});
+
+test("변경 기록: 바뀐 것만 되돌리고 나중에 고친 다른 것은 남긴다", () => {
+  const trip = (items, extra = {}) => ({ activePlan: "a", plans: [{ id: "a", name: "가", days: [{ id: "d", date: "2030-01-01", items }] }], packing: [], ...extra });
+  const x = { id: "x", title: "원래" }, y = { id: "y", title: "둘째" };
+  const was = trip([x, y]), now = trip([{ ...x, title: "바뀜" }], { packing: [{ id: "p", text: "우산" }] });
+  const diff = diffTrips(was, now);
+  assert.deepEqual(diff.map((d) => [d.before?.id, d.after?.id]), [[undefined, "p"], ["x", "x"], ["y", undefined]]);
+  const later = structuredClone(now);
+  later.plans[0].days[0].items.push({ id: "z", title: "나중에 추가" });
+  const back = applyChange(later, { action: "all", changes: diff.map(inverse) });
+  assert.deepEqual(back.plans[0].days[0].items.map((i) => i.title), ["원래", "둘째", "나중에 추가"]);
+  assert.deepEqual(back.packing, []);
+  const one = [inverse(diff[1])];
+  assert.equal(undoState(later, one), "ready");
+  assert.equal(undoState(back, one), "done");
+  later.plans[0].days[0].items[0].title = "또 바뀜";
+  assert.equal(undoState(later, one), "changed");
+  assert.equal(diffTrips(was, { ...was, activePlan: "b" })[0].activePlan, true);
+  assert.equal(undoState({ ...was, activePlan: "c" }, diffTrips(was, { ...was, activePlan: "b" }).map(inverse)), "changed");
+  assert.deepEqual([commitLabel("가나: 점심 수정\n\n꼬리"), commitLabel("자료 정리")], [{ by: "가나", text: "점심 수정" }, { by: "", text: "자료 정리" }]);
 });

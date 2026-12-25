@@ -1,13 +1,14 @@
-import { applyChange, blankTrip, clock, Conflict, dateLabel, FOR_OTHER, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
+import { applyChange, blankTrip, clock, Conflict, dateLabel, isDate, makeInvite, mapLinks, num, readInvite } from "./logic.js";
 import { clearCache, GitHub, PublicSite } from "./github.js";
 import { $, external, h, icon, isApple, photo, sheet, toast } from "./ui.js";
 import { cardsBlock } from "./cards.js";
+import { FIELDS, TITLES } from "./fields.js";
 import { planB } from "./food.js";
 import { VIEWS } from "./views.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["할 일", "list-checks"], price: ["항공권", "plane"], docs: ["문서", "book-open"] };
-const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money"]; // 메뉴에 없는 화면까지
+const PAGES = [...Object.keys(TABS), "today", "cards", "compare", "food", "money", "history"]; // 메뉴에 없는 화면까지
 
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(`trip.${k}`)); } catch { return null; } },
@@ -119,16 +120,6 @@ function confirmPlan(plan) {
       quickSave({ action: "activePlan", item: plan.id }, `${plan.name} 안으로 결정`, () => toast("이 안으로 정했어요"));
     } }, "이 안으로 정하기"));
 }
-
-const FIELDS = {
-  item: { title: ["일정", "text", true], time: ["시각 (예: 09:30 또는 09:30~11:00)", "text"], cost: ["1인 비용 (엔)", "number"], note: ["메모 (누구나 볼 수 있어요)", "area"], place: ["지도에서 찾을 이름 (비우면 알아서 찾아요)", "text"] },
-  decisions: { text: ["정할 것", "text", true], due: ["언제까지", "date"] },
-  bookings: { text: ["예약할 것", "text", true], status: ["상태", ["예약 전", "예약함", "취소"]], due: ["언제까지", "date"], note: ["메모 (공개되지 않아요. 예약번호는 여기에)", "area"] },
-  packing: { text: ["준비물", "text", true] },
-  targets: { text: ["무엇의 목표 가격인지 (도시 이름이 들어가야 해요)", "text", true], amount: ["1인 목표 가격 (원)", "number", true], note: ["메모 (누구나 볼 수 있어요)", "area"] },
-  expenses: { text: ["내용", "text", true], amount: ["금액", "number", true], currency: ["통화", ["KRW", "JPY"]], paidBy: ["낸 사람", "text"], split: ["나누는 방법", ["반반", FOR_OTHER]], date: ["날짜", "date"] },
-};
-const TITLES = { item: "일정", decisions: "정할 것", bookings: "예약", packing: "준비물", expenses: "쓴 돈", targets: "목표 가격" };
 
 const maps = (kind, item) => kind === "item" && item ? h("div", { className: "map-links" },
   mapLinks(item, app.extras.places).map(([text, url]) => {
@@ -268,6 +259,9 @@ const editing = () => [
       render();
     } }, h("input", { name: "name", value: app.me.name, maxLength: 20, required: true, "aria-label": "내 이름" }), h("button", {}, "바꾸기"))),
   h("section", {}, h("h3", {}, "함께 고칠 사람"), inviteBox()),
+  h("section", {}, h("h3", {}, "변경 기록"),
+    h("p", {}, "누가 언제 무엇을 바꿨는지 보고, 잘못 바꾼 것을 되돌려요."),
+    h("button", { onclick: () => { $("dialog").close(); go("history"); } }, icon("history"), "변경 기록 보기")),
   h("section", {}, h("h3", {}, "원본"),
     h("p", { className: "map-link" }, external(`https://github.com/${app.me.repo}`, "깃허브 저장소 열기"), icon("external-link"))),
   h("section", {}, h("h3", {}, "고치기 끄기"),

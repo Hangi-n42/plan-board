@@ -1,7 +1,7 @@
 // 인터넷이 없거나 약해도 화면이 열리게 한다. 늘 새것을 먼저 받아 보고, 안 되면 받아 둔 것을 쓴다.
 // 깃허브 API에는 손대지 않는다.
-const SHELL = "trip-shell-v7", DATA = "trip-public", PHOTOS = "trip-photos";
-const FILES = ["./", "style.css", "app.js", "views.js", "ui.js", "logic.js", "github.js", "cards.js", "food.js", "money.js", "compare.js", "fonts/pretendard.css", "icon.svg", "manifest.webmanifest"];
+const SHELL = "trip-shell-v8", DATA = "trip-public", PHOTOS = "trip-photos";
+const FILES = ["./", "style.css", "app.js", "views.js", "ui.js", "logic.js", "github.js", "cards.js", "food.js", "money.js", "compare.js", "fields.js", "history.js", "fonts/pretendard.css", "icon.svg", "manifest.webmanifest"];
 const PHOTO_HOST = "https://live.staticflickr.com";
 const WAIT_MS = 4000; // 이보다 느리면 받아 둔 화면을 먼저 보여 준다
 let slowUntil = 0; // 한 번 느렸으면 잠시 동안은 기다리지 않는다
