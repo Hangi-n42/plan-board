@@ -303,7 +303,7 @@ button.text { display: inline; min-height: 0; padding: 0; border: 0; background:
 .day-tabs button[aria-current=true] { color: var(--way); border-bottom-color: var(--way); }
 .days { margin-top: 20px; }
 .days > .blank { display: grid; gap: 10px; justify-items: start; margin-bottom: 16px; }
-.day { scroll-margin-top: calc(var(--bar) + 76px); }
+.day { scroll-margin-top: calc(var(--bar) + 58px); }
 .day + .day, .costs { margin-top: 48px; }
 .banner { height: 150px; border-radius: 14px; }
 .day-head { padding-block: 16px 12px; }
