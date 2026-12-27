@@ -355,6 +355,11 @@ button.text { display: inline; min-height: 0; padding: 0; border: 0; background:
 .legend i.line, .legend i.past { height: 0; border-radius: 0; border-top: 3px solid var(--red); width: 18px; }
 .legend i.past { border-top: 2px dashed var(--dim); }
 .detail > * + * { margin-top: 6px; }
+.detail .pass { background: var(--deep); color: #fff; border-radius: 14px; }
+.detail .pass > div { padding: 16px 18px; }
+.detail .pass .leg { font-size: 26px; font-weight: 800; letter-spacing: .04em; }
+.detail .pass .stub { border-top: 2px dashed rgb(255 255 255 / .4); }
+.detail > .button { margin-right: 8px; }
 .detail .big { font-size: 38px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; }
 .detail .sum, .detail .button, .detail h3 { margin-top: 20px; }
 .sellers li { padding-block: 9px; }
