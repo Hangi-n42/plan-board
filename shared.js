@@ -1,4 +1,5 @@
 // 여러 화면이 함께 쓰는 계산과 조각
+import { brand } from "./brands.js";
 import {
   buySignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, seenSource, panelFares } from "./logic.js";
 import { external, h, icon, link, title, won } from "./ui.js";
@@ -51,7 +52,7 @@ export function signals(app, f) {
     const chips = (x) => {
       const seen = x.basis === "all" ? seenSource(x.best.source) : { site: x.best.source, out: x.best.out };
       const f = flightInfo(seen.out);
-      return h("ul", { className: "chips" }, [seen.site, f.airline, `${f.time} 출발`, `${dateLabel(x.best.at)} 확인`].map((t) => h("li", {}, t)));
+      return h("ul", { className: "chips" }, [brand(seen.site), brand(f.airline), `${f.time} 출발`, `${dateLabel(x.best.at)} 확인`].map((t) => h("li", {}, t)));
     };
     return h("section", { className: "signals" },
       title("지금 사도 될까", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
