@@ -712,3 +712,7 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
   .fresh li { grid-template-columns: 1fr auto; }
   .fresh li > :nth-child(3), .fresh li > small { grid-column: 1 / -1; }
 }
+
+/* 이모티콘 표시 */
+.tag { display: inline-block; white-space: nowrap; margin-right: 6px; }
+.tag-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 0.8125rem; color: var(--muted); }

@@ -3,7 +3,7 @@ import { brand } from "./brands.js";
 import { priceFlow } from "./flow.js";
 import {
   tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked } from "./logic.js";
-import { external, h, icon, link, title, won } from "./ui.js";
+import { bagTag, external, h, icon, link, tag, timeText, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
 
@@ -53,7 +53,7 @@ export function signals(app, f, nights) {
     // 항공편과 어디서 언제 본 값인지 한 줄로
     const where = (x) => {
       const f = flightInfo(x.best.out);
-      return h("p", { className: "where" }, brand(f.airline), `${f.time} 출발`, brand(x.best.seller), `${dateLabel(x.best.at.slice(0, 10))} 확인`);
+      return h("p", { className: "where" }, brand(f.airline), h("span", {}, timeText(f.time), " 출발"), brand(x.best.seller), `${dateLabel(x.best.at.slice(0, 10))} 확인`);
     };
     return h("section", { className: "signals" },
       title("지금 얼마에 살 수 있나", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
@@ -63,7 +63,7 @@ export function signals(app, f, nights) {
         h("div", {}, h("span", {}, x.kind.name), x.best && h("b", { className: `state ${x.state}` }, STATES[x.state])),
         x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
           h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
-          h("p", { className: x.best.verified ? "kind-tag checked" : "kind-tag" }, x.best.verified ? `결제 화면에서 확인${x.best.baggage === "포함" ? " · 위탁수하물 포함" : ""}` : "목록가 · 결제 화면에서 확인 전"),
+          h("p", { className: x.best.verified ? "kind-tag checked" : "kind-tag" }, x.best.verified ? tag("paid", "결제 확인") : tag("list", "목록가"), " ", bagTag(x.best.baggage)),
           where(x), x.best.deal && h("p", { className: "muted" }, `${x.best.deal}에도 살 수 있어요(해당 결제 수단만).`),
           h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
           : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))),

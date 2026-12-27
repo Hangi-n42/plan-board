@@ -78,3 +78,25 @@ export function sheet(title, ...children) {
     ...children.flat(2).filter(Boolean));
   if (!dialog.open) dialog.showModal();
 }
+
+// 되풀이되는 말은 이모티콘으로. 뜻은 tagLegend 와 읽어 주는 이름(aria-label)에 남긴다.
+export const TAGS = {
+  paid: ["💳", "결제 화면에서 확인"],
+  list: ["🏷️", "목록가 (결제 전 확인 안 됨)"],
+  auto: ["🤖", "자동 수집"],
+  manual: ["👀", "직접 확인"],
+  bagYes: ["🧳✅", "위탁수하물 포함"],
+  bagHalf: ["🧳½", "위탁수하물 일부 포함"],
+  bagUnknown: ["🧳❔", "수하물 미확인"],
+  bagNo: ["🧳❌", "수하물 미포함"],
+  noTime: ["🕒❔", "출발 시각 미확인"],
+};
+export const bagTag = (baggage) => tag(baggage === "포함" ? "bagYes" : baggage === "일부 포함" ? "bagHalf" : baggage === "미포함" ? "bagNo" : "bagUnknown");
+export const timeText = (time) => !time.includes("시각 미확인") ? time : h("span", {}, time.startsWith("오전") ? "오전 " : "", tag("noTime"));
+export function tag(key, text) {
+  const [mark, label] = TAGS[key];
+  return h("span", { className: "tag", title: label },
+    h("span", { role: "img", "aria-label": label }, mark), text && h("span", { "aria-hidden": "true" }, ` ${text}`));
+}
+export const tagLegend = () => h("ul", { className: "tag-legend", "aria-label": "이모티콘 뜻" },
+  Object.values(TAGS).map(([mark, label]) => h("li", {}, h("span", { "aria-hidden": "true" }, mark), ` ${label}`)));
