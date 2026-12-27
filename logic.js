@@ -238,12 +238,15 @@ export function hiddenTrip(r) {
   return fourNights(r) && /(1[5-9]|2[0-3]):\d{2}/.test(r.source ?? "");
 }
 
+// 목록에서 봤지만 결제 화면에서 열리지 않은 값은 최저가에 쓰지 않는다.
+const unverified = (r) => /결제 화면에서 확인 안 됨/.test(r.source ?? "");
+
 // 같은 날짜에 더 나중(같은 날 포함)의 저녁 출발 기록이 있으면, 그 전의 시각 모르는 값도 저녁편일 수 있어 함께 뺀다.
 export function shownFares(rows) {
   const key = (r) => `${r.route} ${r.depart} ${r.return}`, evening = new Map();
   for (const r of rows.filter(hiddenTrip)) if (!evening.has(key(r)) || r.checked_at > evening.get(key(r))) evening.set(key(r), r.checked_at);
   const unknown = (r) => !/\d{1,2}:\d{2}|오전|아침/.test(r.source ?? "");
-  return rows.filter((r) => !hiddenTrip(r) && !(unknown(r) && evening.has(key(r)) && r.checked_at.slice(0, 10) <= evening.get(key(r)).slice(0, 10)));
+  return rows.filter((r) => !unverified(r) && !hiddenTrip(r) && !(unknown(r) && evening.has(key(r)) && r.checked_at.slice(0, 10) <= evening.get(key(r)).slice(0, 10)));
 }
 
 // 판매처 비교의 4박5일 왕복 값도 '시간대 무관'에 넣는다. 저녁 출발을 빼도 달력이 비지 않게.

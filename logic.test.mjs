@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, topLines } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, shownFares, topLines } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -261,4 +261,11 @@ test("두 일정 신호는 시각을 모르는 값을 오전·저녁으로 치�
     b: { depart: "2030-03-02", return: "2030-03-07", sellers: [sell(410000, "KE 2133 17:30")] } } }] };
   const [am, eve] = tripSignals({ text: "나 왕복", amount: "420000" }, { fares: [], panel, window: { start: "2030-03-01", end: "2030-03-10" }, now: "2030-03-02" });
   assert.deepEqual([am.best.price, am.state, eve.best.price, eve.state], [440000, "wait", 410000, "buy"]);
+});
+
+test("결제 화면에서 확인 안 된 값은 최저가에 쓰지 않는다", () => {
+  const row = { route: "김해-나고야", depart: "2027-02-22", return: "2027-02-27", checked_at: "2026-12-27" };
+  const rows = [{ ...row, price_krw: "410700", source: "카약 (KE 2133 17:30 출발)" },
+    { ...row, price_krw: "382900", source: "스카이스캐너 (KE 2133 17:30 출발) 결제 화면에서 확인 안 됨" }];
+  assert.deepEqual(shownFares(rows).map((r) => r.price_krw), ["410700"]);
 });
