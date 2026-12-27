@@ -265,7 +265,7 @@ export function withVerified(fares, panel, now) {
     for (const [key, t] of Object.entries(r.trips)) {
       const x = (t.sellers ?? []).filter((s) => s.verified && daysBetween(s.at.slice(0, 10), now) <= (panel.stale_days ?? 3)
         && !hiddenTrip({ depart: t.depart, return: t.return, source: s.out })).sort((a, b) => a.price - b.price)[0];
-      if (x) (out[route] ??= {})[key] = { depart: t.depart, return: t.return, price: x.price, at: x.at, source: `${x.seller} (${x.out ?? ""})`, back: x.back ?? "", verified: true };
+      if (x) (out[route] ??= {})[key] = { depart: t.depart, return: t.return, price: x.price, at: x.at, source: `${x.seller} (${x.out ?? ""})`, back: x.back ?? "", deal: x.deal ?? "", verified: true };
     }
   }
   return out;
@@ -568,7 +568,7 @@ export function tripSignals(target, { fares, panel, window: w, now }) {
   const offers = [];
   for (const r of (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복") && target.text.includes(x.name.split(" ")[0]))) {
     for (const t of Object.values(r.trips)) {
-      for (const x of t.sellers ?? []) offers.push({ basis: "time", route: r.code, depart: t.depart, return: t.return, price: x.price, at: x.at, seller: x.seller, out: x.out, verified: x.verified, baggage: x.baggage });
+      for (const x of t.sellers ?? []) offers.push({ basis: "time", route: r.code, depart: t.depart, return: t.return, price: x.price, at: x.at, seller: x.seller, out: x.out, verified: x.verified, baggage: x.baggage, deal: x.deal });
     }
   }
   for (const route of [...new Set((fares ?? []).map((x) => x.route))].filter((x) => target.text.includes(x.split("-").at(-1)))) {
