@@ -238,6 +238,14 @@ export function hiddenTrip(r) {
   return fourNights(r) && /(1[5-9]|2[0-3]):\d{2}/.test(r.source ?? "");
 }
 
+// 같은 날짜에 더 나중(같은 날 포함)의 저녁 출발 기록이 있으면, 그 전의 시각 모르는 값도 저녁편일 수 있어 함께 뺀다.
+export function shownFares(rows) {
+  const key = (r) => `${r.route} ${r.depart} ${r.return}`, evening = new Map();
+  for (const r of rows.filter(hiddenTrip)) if (!evening.has(key(r)) || r.checked_at > evening.get(key(r))) evening.set(key(r), r.checked_at);
+  const unknown = (r) => !/\d{1,2}:\d{2}|오전/.test(r.source ?? "");
+  return rows.filter((r) => !hiddenTrip(r) && !(unknown(r) && evening.has(key(r)) && r.checked_at.slice(0, 10) <= evening.get(key(r)).slice(0, 10)));
+}
+
 // 판매처 비교의 4박5일 왕복 값도 '시간대 무관'에 넣는다. 저녁 출발을 빼도 달력이 비지 않게.
 export function panelFares(panel) {
   return (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복")).flatMap((x) => Object.values(x.trips)
@@ -250,7 +258,7 @@ export function faresByRoute(rows) {
   const out = {};
   // 4박5일은 같은 날 본 값 가운데 싼 것, 나머지는 마지막에 적은 것
   const order = (a, b) => (a.checked_at !== b.checked_at ? (a.checked_at < b.checked_at ? -1 : 1) : fourNights(a) && fourNights(b) ? num(b.price_krw) - num(a.price_krw) : 0);
-  for (const r of rows.filter((x) => !hiddenTrip(x)).sort(order)) {
+  for (const r of shownFares(rows).sort(order)) {
     const price = num(r.price_krw);
     if (!price || !isDate(r.depart) || !isDate(r.return)) continue;
     (out[r.route] ??= {})[`${r.depart}~${r.return}`] =
@@ -310,9 +318,9 @@ export function seenSource(source) {
 // 시간대를 가리지 않은 기록에서 그 날짜의 사이트별 가장 최근 값.
 export function siteOffers(rows, route, depart, ret) {
   const bySite = new Map();
-  for (const r of [...rows].sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))) {
+  for (const r of shownFares(rows).sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))) {
     const price = num(r.price_krw);
-    if (!price || r.route !== route || r.depart !== depart || r.return !== ret || hiddenTrip(r)) continue;
+    if (!price || r.route !== route || r.depart !== depart || r.return !== ret) continue;
     const s = seenSource(r.source);
     bySite.set(s.site, { seller: s.site, price, at: r.checked_at, out: s.out, back: "", baggage: "미확인", how: s.how });
   }
