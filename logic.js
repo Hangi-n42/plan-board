@@ -255,6 +255,41 @@ export function bestSeller(trip) {
   const newest = Math.max(...trip.sellers.map((s) => stamp(s.at)));
   return trip.sellers.filter((s) => newest - stamp(s.at) <= 864e5).reduce((a, b) => (b.price < a.price ? b : a));
 }
+// 편명 앞 두 글자로 항공사를 안다. 기록에 없는 것은 지어내지 않고 '미확인'.
+const AIRLINES = { KE: "대한항공", LJ: "진에어", "7C": "제주항공", BX: "에어부산", TW: "티웨이항공", ZE: "이스타항공", RS: "에어서울", OZ: "아시아나" };
+export function flightInfo(text) {
+  const t = (text ?? "").trim();
+  if (!t) return { airline: "항공사 미확인", time: "시각 미확인" };
+  const code = /^([A-Z][A-Z0-9]|[0-9][A-Z])\s?\d{2,4}/.exec(t)?.[1];
+  const time = /\d{1,2}:\d{2}/.exec(t)?.[0];
+  return { airline: code ? AIRLINES[code] ?? code : t.replace(/\s*\d{1,2}:\d{2}.*/, ""), time: time ?? "시각 미확인" };
+}
+
+// "구글 항공권 자동 (KE 2133 17:30 출발)" -> 본 곳, 가는 편, 자동인지.
+export function seenSource(source) {
+  const m = /^(.*?)\s*(?:\((.*?)(?:\s*출발)?\))?$/.exec((source ?? "").trim());
+  return { site: m[1].replace(/\s*(자동|직접)$/, "") || "미확인", out: m[2] ?? "", how: m[1].endsWith("자동") ? "자동" : "직접 확인" };
+}
+
+// 시간대를 가리지 않은 기록에서 그 날짜의 사이트별 가장 최근 값.
+export function siteOffers(rows, route, depart, ret) {
+  const bySite = new Map();
+  for (const r of [...rows].sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))) {
+    const price = num(r.price_krw);
+    if (!price || r.route !== route || r.depart !== depart || r.return !== ret) continue;
+    const s = seenSource(r.source);
+    bySite.set(s.site, { seller: s.site, price, at: r.checked_at, out: s.out, back: "", baggage: "미확인", how: s.how });
+  }
+  return [...bySite.values()];
+}
+
+// 가장 새 기록에서 하루 안에 본 값과 그보다 앞서 본 값을 나눈다.
+export function byFreshness(list) {
+  const newest = Math.max(...list.map((s) => stamp(s.at)));
+  const sorted = [...list].sort((a, b) => a.price - b.price);
+  return [sorted.filter((s) => newest - stamp(s.at) <= 864e5), sorted.filter((s) => newest - stamp(s.at) > 864e5)];
+}
+
 export function lowHistory(trip) {
   const low = new Map();
   for (const points of Object.values(trip?.series ?? {})) {
@@ -416,7 +451,7 @@ export function buySignals(target, { fares, panel, window: w, now }) {
   const time = (panel?.routes ?? []).filter((r) => r.name.endsWith("왕복") && target.text.includes(r.name.split(" ")[0]))
     .flatMap((r) => Object.values(r.trips).flatMap((t) => {
       const best = bestSeller(t);
-      return best ? [{ depart: t.depart, return: t.return, price: best.price, at: best.at.slice(0, 10), source: best.seller, route: r.code, url: t.google_url }] : [];
+      return best ? [{ depart: t.depart, return: t.return, price: best.price, at: best.at.slice(0, 10), source: best.seller, out: best.out, baggage: best.baggage, route: r.code, url: t.google_url }] : [];
     }));
   return [["all", all], ["time", time]].map(([basis, list]) => {
     const offers = list.filter(fits).sort((a, b) => a.price - b.price);

@@ -359,17 +359,27 @@ button.text { display: inline; min-height: 0; padding: 0; border: 0; background:
 .detail .pass > div { padding: 16px 18px; }
 .detail .pass .leg { font-size: 26px; font-weight: 800; letter-spacing: .04em; }
 .detail .pass .stub { border-top: 2px dashed rgb(255 255 255 / .4); }
-.detail > .button { margin-right: 8px; }
+.searches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.searches .button { margin: 0; }
+.detail .legs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 18px 16px; margin: 0; }
+.legs dt { font-size: 12px; opacity: .7; } .legs dd { margin: 0; } .legs b { display: block; font-size: 17px; } .legs span { font-size: 12px; opacity: .85; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 6px 0; list-style: none; }
+.chips li { font-size: 13px; background: var(--soft); border: 0; border-radius: 6px; padding: 2px 8px; }
+.compare { margin-top: 20px; }
+.compare .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); margin-block: 4px; }
+.compare .group { font-size: 13px; font-weight: 700; margin-top: 12px; }
+.dots { list-style: none; padding: 0; margin: 0; }
+.dots li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding-block: 8px; border-top: 1px solid var(--line); }
+.dots .site { font-size: 14px; overflow-wrap: anywhere; }
+.dots .track { position: relative; height: 14px; background: linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat; }
+.dots .track .dot { position: absolute; top: 0; transform: translateX(-50%); }
+.dots small { grid-column: 1 / -1; font-size: 12px; color: var(--dim); }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dim); background: var(--bg); }
+.dot.full { background: var(--dim); } .dot.half { background: linear-gradient(90deg, var(--dim) 50%, var(--bg) 50%); }
+.dots .best .dot { border-color: var(--red); } .dots .best .dot.full { background: var(--red); }
+.dots .best b, .dots .best .site { color: var(--red); font-weight: 750; }
 .detail .big { font-size: 38px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; }
 .detail .sum, .detail .button, .detail h3 { margin-top: 20px; }
-.sellers li { padding-block: 9px; }
-.sellers li > div { display: flex; justify-content: space-between; }
-.sellers small { font-size: 13px; color: var(--dim); }
-.sellers .bar { margin-block: 3px; }
-.sellers .bar i { background: var(--dim); }
-.sellers .best .bar i { background: var(--red); }
-.sellers .best b { color: var(--red); }
-.sellers .old { opacity: .6; }
 .trend svg { display: block; width: 100%; max-width: 480px; margin-top: 8px; }
 .trend text { font-size: 12px; fill: var(--dim); }
 .trend .grid { stroke: var(--line); }
@@ -561,3 +571,5 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .checks summary::-webkit-details-marker { display: none; }
 .checks summary .icon { margin-left: auto; color: var(--dim); }
 .checks[open] summary .icon { transform: rotate(90deg); }
+.signals ul.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.signals ul.chips li { flex: none; border: 0; padding: 2px 8px; margin: 0; }
