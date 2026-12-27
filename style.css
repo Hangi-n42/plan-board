@@ -700,3 +700,15 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .signals .flow ul.flow-key li { border: 0; padding: 0; }
 .flow .flow-checked.old { fill: var(--bg); stroke: var(--red); stroke-width: 2; }
 .flow-key .k-checked.old { background: var(--bg); box-shadow: inset 0 0 0 2px var(--red); }
+
+/* 갱신 주기 */
+.fresh { margin-top: 16px; }
+.fresh ul { list-style: none; margin: 0; padding: 0; }
+.fresh li { display: grid; grid-template-columns: 9em 4em 1fr auto; gap: 4px 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fresh small { font-size: 0.8125rem; color: var(--muted); }
+.fresh-kind { justify-self: start; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.75rem; }
+.fresh-kind.live { border-color: currentColor; font-weight: 700; }
+@media (max-width: 700px) {
+  .fresh li { grid-template-columns: 1fr auto; }
+  .fresh li > :nth-child(3), .fresh li > small { grid-column: 1 / -1; }
+}

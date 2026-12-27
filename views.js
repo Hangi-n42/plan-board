@@ -8,7 +8,7 @@ import { home, preview } from "./home.js";
 import { journal } from "./journal.js";
 import { money } from "./money.js";
 import { plan } from "./plan.js";
-import { bar, check, decision, facts, signals, ways } from "./shared.js";
+import { bar, check, decision, facts, freshness, signals, ways } from "./shared.js";
 import { stay } from "./stay.js";
 import { $, external, h, icon, isApple, link, s, segments, title, won } from "./ui.js";
 
@@ -83,7 +83,7 @@ const PRICE_TABS = [["flight", "항공권"], ["stay", "숙소"]];
 function price(app, root, arg) {
   const tabs = (now) => segments("무엇의 가격", PRICE_TABS, now, (id) => app.go("price", id === "stay" ? "stay" : ""));
   const head = (now) => h("div", { className: "page-head" }, h("h1", {}, "가격"), tabs(now));
-  if (arg === "stay") return root.replaceChildren(h("div", { className: "page" }, head("stay"), stay(app, facts(app))));
+  if (arg === "stay") return root.replaceChildren(h("div", { className: "page" }, head("stay"), stay(app, facts(app)), freshness(app)));
   const { ui, extras } = app;
   const f = facts(app), w = extras.config?.window ?? extras.panel?.window;
   if (!w) return root.replaceChildren(h("div", { className: "page" }, head("flight"), h("p", {}, app.extrasReady ? "가격 자료가 아직 없어요." : "가격을 불러오는 중이에요.")));
@@ -126,7 +126,8 @@ function price(app, root, arg) {
         h("p", { className: "muted" }, "✓결제는 결제 화면에서 확인한 값, 나머지는 목록가예요. ?는 출발 시각을 모르는 값.")),
       sel && departures(app, r, sel)),
       detail(app, f, r, sel, basis), after()),
-    (!r || !all.length) && after()));
+    (!r || !all.length) && after(),
+    freshness(app)));
 }
 
 // 구글 항공권을 같은 노선과 날짜로 연다.

@@ -2,7 +2,7 @@
 import { brand } from "./brands.js";
 import { priceFlow } from "./flow.js";
 import {
-  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares } from "./logic.js";
+  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked } from "./logic.js";
 import { external, h, icon, link, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -134,4 +134,24 @@ export function wayColors(plan, places) {
   const inText = (text) => areas.filter((a) => text.includes(a)).sort((a, b) => text.lastIndexOf(b) - text.lastIndexOf(a))[0] ?? "";
   const days = plan.days.map((d) => { const area = inText(d.title) || d.stay || seen.at(-1) || ""; return { area, color: hue(at(area)) }; });
   return { days, of: (area) => hue(area ? at(area) : -1), inText };
+}
+
+// 무엇이 얼마마다 바뀌고 마지막으로 언제 받았는지. 수집 예약은 japan-trip-2027 의 collect.yml.
+export function freshness(app) {
+  const { extras } = app, last = lastChecked(extras.panel, extras), now = today();
+  const when = (at) => at ? `${dateLabel(at.slice(0, 10))}${at.length > 10 ? ` ${at.slice(11, 16)}` : ""}` : "기록 없음";
+  const rows = [
+    ["열어 둔 화면", "자동", "1분마다 새 자료 확인", extras.updated, "자료 올라온 때"],
+    ["구글 항공권 가격", "주기", "하루 3번 (7:23·15:23·23:23, 3~7시간 늦기도 함). 한 번에 일부 날짜만", last.google],
+    ["판매처별 가격", "주기", "2/22~27은 하루 1번, 다른 날짜는 가끔", last.sellers],
+    ["결제 화면 확인", now <= "2027-01-05" ? "조건부" : "수동", now <= "2027-01-05" ? "1/5까지 매일 20:41 점검. 1인 40만 원 이하일 때만 결제 화면을 열어 봄 (확인용 PC가 켜져 있어야 함)" : "필요할 때 직접 확인", last.verified],
+    ["환율", "주기", "하루 3번 받음 (기준값은 하루 한 번 바뀜)", last.rates],
+    ["숙소 가격", "주기", "하루 1번", last.hotels],
+    ["날씨 예보", "주기", now < "2027-01-29" ? "1월 말부터 (지금은 평년값)" : "하루 3번", ""],
+  ];
+  return h("section", { className: "fresh" }, title("언제 바뀌나"),
+    h("ul", {}, rows.map(([name, kind, how, at, label]) => h("li", {},
+      h("strong", {}, name), h("span", { className: `fresh-kind ${kind === "자동" ? "live" : ""}` }, kind), h("span", {}, how),
+      h("small", {}, name === "날씨 예보" ? "" : `${label ?? "마지막"} ${when(at)}`)))),
+    h("p", { className: "muted" }, "항공권·숙소는 실시간 시세가 아니에요. 사기 전에 판매처에서 다시 확인하세요."));
 }
