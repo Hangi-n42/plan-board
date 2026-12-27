@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, topLines } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -228,4 +228,19 @@ test("4박5일 저녁 출발은 빼고 5박6일은 남긴다", () => {
 test("저녁편 기록보다 묵은 시각 미확인 값은 함께 뺀다", () => {
   const row = (checked_at, price, source) => ({ checked_at, route: "김해-나고야", depart: "2027-02-13", return: "2027-02-17", price_krw: price, source });
   assert.equal(faresByRoute([row("2026-12-24", "430300", "구글 항공권"), row("2026-12-27", "430000", "구글 항공권 자동 (KE 2133 17:30 출발)")])["김해-나고야"], undefined);
+});
+
+test("시간별 그래프: 싼 5개만, 오래된 것은 빼고 한 번 본 것은 점 하나", () => {
+  const h = [["2026-12-20 10:00", "old", "", 1], ...[1, 2, 3, 4, 5, 6].map((n) => ["2026-12-27 16:00", `s${n}`, "진에어 오전", n * 100]), ["2026-12-26 09:30", "s1", "LJ 731 08:40", 150]];
+  const { hours, lines } = topLines(h);
+  assert.deepEqual(lines.map((l) => l.seller), ["s1", "s2", "s3", "s4", "s5"]);
+  assert.deepEqual(hours, ["2026-12-26 09", "2026-12-27 16"]);
+  assert.equal(lines[0].points.size, 2);
+  assert.equal(lines[1].points.size, 1);
+});
+
+test("'아침'과 '오전'은 같은 항공편 줄로 본다", () => {
+  const { lines } = topLines([["2026-12-23 19:40", "카약", "진에어 아침", 460400], ["2026-12-27 16:00", "카약", "진에어 오전", 456033]]);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].points.size, 2);
 });
