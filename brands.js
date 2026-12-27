@@ -11,7 +11,7 @@ const NAMES = {
 };
 // logos/ 에 실제로 있는 파일
 export const LOGOS = {
-  google: "google.svg", naver: "naver.svg", tripdotcom: "tripdotcom.svg", expedia: "expedia.svg",
+  "7C": "7C.png", BX: "BX.png", KE: "KE.png", LJ: "LJ.png", OZ: "OZ.png", RS: "RS.png", TW: "TW.png", agoda: "agoda.png", booking: "booking.png", expedia: "expedia.svg", google: "google.svg", gotogate: "gotogate.png", hanatour: "hanatour.png", kayak: "kayak.jpg", kiwi: "kiwi.png", modetour: "modetour.jpg", myrealtrip: "myrealtrip.png", naver: "naver.svg", nol: "nol.png", onlinetour: "onlinetour.png", skyscanner: "skyscanner.png", tourvis: "tourvis.png", traveloka: "traveloka.png", tripdotcom: "tripdotcom.svg", verygoodtour: "verygoodtour.png",
 };
 const IDS = new Map(Object.entries(NAMES).flatMap(([id, names]) => names.map((n) => [n, id])));
 
