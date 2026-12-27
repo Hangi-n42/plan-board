@@ -680,3 +680,21 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .signals li button .icon { position: absolute; right: 0; top: 50%; translate: 0 -50%; margin: 0; }
 .cell strong { white-space: nowrap; }
 @media (max-width: 520px) { .cell strong { font-size: 11px; letter-spacing: -.04em; } .cell small { font-size: 11px; white-space: nowrap; letter-spacing: -.04em; } }
+
+/* 가격 흐름 그림 */
+.flow { margin: 12px 0 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.flow svg { display: block; width: 100%; height: auto; margin-top: 6px; }
+.flow text { font-size: 11px; fill: var(--dim); }
+.flow .band-label { font-size: 12px; font-weight: 800; fill: var(--ink); }
+.flow .band.buy { fill: var(--low); } .flow .band.ok { fill: var(--mid); } .flow .band.wait { fill: var(--high); }
+.flow .grid { stroke: var(--line); } .flow .today-line { stroke: var(--ink); stroke-width: 1.5; } .flow .event-line { stroke: var(--ink); stroke-dasharray: 4 3; }
+.flow .flow-line { fill: none; stroke: var(--dim); stroke-width: 2; } .flow .flow-dot { fill: var(--dim); } .flow .flow-now { fill: var(--bg); stroke: var(--ink); stroke-width: 3; }
+.flow .flow-checked { fill: var(--red); }
+.flow-key { display: flex; flex-wrap: wrap; gap: 12px; padding: 0; margin: 6px 0 0; list-style: none; font-size: 13px; font-weight: 700; }
+.flow-key i { display: inline-block; margin-right: 6px; }
+.flow-key .k-line { width: 16px; height: 2px; vertical-align: middle; background: var(--dim); }
+.flow-key .k-checked { width: 9px; height: 9px; background: var(--red); rotate: 45deg; }
+.compare .dots .records { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.records span { display: inline-flex; gap: 2px; } .records i { width: 9px; height: 9px; border: 1px solid var(--dim); border-radius: 2px; } .records i.on { background: var(--dim); }
+.signals .flow ul.flow-key { display: flex; border: 0; margin: 6px 0 0; }
+.signals .flow ul.flow-key li { border: 0; padding: 0; }
