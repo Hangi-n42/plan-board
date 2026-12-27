@@ -91,7 +91,7 @@ function price(app, root, arg) {
   const panel = (extras.panel?.routes ?? []).map((r) => ({ id: r.code, name: r.name, cells: Object.fromEntries(
     Object.entries(r.trips).filter(([, t]) => inWindow(t) && bestSeller(t)).map(([k, t]) => [k, { depart: t.depart, return: t.return, price: bestSeller(t).price, trip: t }])) }));
   const hasPanel = panel.some((r) => Object.keys(r.cells).length);
-  const basis = ui.basis === "time" && hasPanel ? "time" : "all";
+  const basis = "all";
   const routes = basis === "time" ? panel.filter((r) => Object.keys(r.cells).length)
     : Object.entries(f.fares).map(([name, cells]) => ({ id: name, name, cells: Object.fromEntries(Object.entries(cells).filter(([, t]) => inWindow(t))) }));
   const r = routes.find((x) => x.id === ui.route) ?? routes[0];
@@ -111,19 +111,19 @@ function price(app, root, arg) {
 
   root.replaceChildren(h("div", { className: "page wide" }, head("flight"), signals(app, f),
     h("div", { className: "controls" },
-      hasPanel && segments("시간대", [["all", "시간대 무관 최저"], ["time", "판매처 비교"]], basis, (v) => set({ basis: v, route: "", date: "" })),
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
       segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v }))),
     !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "board" },
-      h("div", { className: "stack-col" }, sel && departures(app, r, sel, basis),
-      h("section", {}, title("출발일별 1인 왕복"),
+      h("div", { className: "stack-col" },
+      h("section", {}, title("출발일별 1인 왕복 가격"),
         h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
           cells.map((c) => c.price
             ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}`, onclick: () => set({ date: c.date }) },
-              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), unsure(c) && h("small", {}, "시각?"))
+              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, "✓확인"), unsure(c) && h("small", {}, "시각 모름"))
             : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
         h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
-        h("p", { className: "muted" }, basis === "time" ? "판매처마다 본 값. 출발 시각은 오른쪽에서 확인" : "시간대와 상관없이 가장 최근에 본 값"))),
+        h("p", { className: "muted" }, "✓확인은 결제 화면에서 본 값, 나머지는 목록가예요.")),
+      sel && departures(app, r, sel)),
       detail(app, f, r, sel, basis), after()),
     (!r || !all.length) && after()));
 }
@@ -177,7 +177,8 @@ function detail(app, f, r, c, basis) {
   const head = [h("div", { className: "pass" },
     h("div", {}, h("p", {}, r.name), from && to && h("p", { className: "leg" }, `${from} ⇄ ${to}`),
       h("h2", {}, `${dateLabel(c.depart)} 출발, ${dateLabel(c.return)} 귀국`)),
-    h("div", { className: "stub" }, h("p", { className: "big" }, won(c.price)), h("p", {}, `1인 왕복. 두 사람이면 ${won(c.price * 2)}`)))];
+    h("div", { className: "stub" }, h("p", { className: c.verified ? "kind-tag checked" : "kind-tag" }, c.verified ? "결제 화면에서 확인한 값" : "목록가 · 결제 화면에서 확인 전"),
+      h("p", { className: "big" }, won(c.price)), h("p", {}, `1인 왕복 · 두 사람 ${won(c.price * 2)}`)))];
   const search = external(/^https:\/\/www\.google\.com\//.test(c.trip?.google_url) ? c.trip.google_url : googleFlights(r.name, c), "구글 항공권에서 다시 보기", icon("external-link"));
   search.prepend(brand("구글").firstChild);
   search.className = "button";
@@ -202,7 +203,7 @@ function detail(app, f, r, c, basis) {
   const list = [...bySite.values()];
   // 큰 글씨의 가격이 어디서 본 어느 편인지
   const seen = basis === "all" ? seenSource(c.source) : null;
-  const top = basis === "all" ? { seller: seen.site, out: seen.out, back: "", at: c.at } : bestSeller(trip);
+  const top = basis === "all" ? { seller: seen.site, out: seen.out, back: c.back ?? "", at: c.at } : bestSeller(trip);
   const leg = (label, text) => { const x = flightInfo(text); return h("div", {}, h("dt", {}, label), h("dd", {}, h("b", {}, x.time), h("span", {}, brand(x.airline)))); };
   head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
     h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
@@ -224,15 +225,15 @@ function departures(app, r, c) {
   const list = dayOffers(app, r, c);
   if (!list.length) return null;
   const { am, pm, unknown, diff, impact } = byDeparture(list);
+  if (!am || !pm) return null; // 비교할 두 시간대가 있을 때만 보인다.
   const four = daysBetween(c.depart, c.return) === 4;
   const side = (name, x, note) => {
     if (!x) return h("div", {}, h("p", {}, name), h("b", {}, "기록 없음"));
     const f = flightInfo(x.out);
     return h("div", { className: diff !== null && x.price === Math.min(am.price, pm.price) ? "cheap" : "" }, h("p", {}, name), h("b", {}, won(x.price)),
-      h("small", {}, brand(x.seller), brand(f.airline), f.time), h("small", {}, `${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} 확인 · 수하물 ${x.baggage}`), note && h("em", {}, note));
+      h("small", {}, brand(x.seller), brand(f.airline), f.time), h("small", {}, `${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} 확인 · 수하물 ${x.baggage} · ${x.verified ? "결제 화면 확인" : "목록가"}`), note && h("em", {}, note));
   };
-  const flags = [diff > 0 && `저녁이 ${won(diff)} 싸요`, diff < 0 && `오전이 ${won(-diff)} 싸요`, "결제 직전 금액 아님",
-    !list.some((x) => x.seller.startsWith("네이버")) && "네이버 가격 없음"].filter(Boolean);
+  const flags = [diff > 0 && `저녁이 ${won(diff)} 싸요`, diff < 0 && `오전이 ${won(-diff)} 싸요`].filter(Boolean);
   return h("section", { className: "departures", "aria-label": "출발 시간대별 최저가" },
     h("h3", {}, `${dateLabel(c.depart)}~${dateLabel(c.return)} 출발 시간대 비교`),
     h("div", { className: "sides" }, side("오전 출발", am), (pm || !four) && side(four ? "오후 출발" : "오후·저녁 출발", pm, impact),
@@ -253,12 +254,14 @@ function compareSites(list, unverified) {
       h("span", { className: "site" }, brand(x.seller)),
       h("span", { className: "track", "aria-hidden": "true" }, h("i", { className: `dot ${bag}`, css: { left: `${at(x.price)}%` } })),
       h("b", {}, won(x.price)),
+      x.verified && h("em", {}, "결제 화면 확인"),
       h("small", {}, brand(f.airline), ` ${f.time} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} · 수하물 ${x.baggage}`));
   };
   const group = (name, rows) => rows.length > 0 && [h("p", { className: "group" }, name), h("ul", { className: "dots" }, rows.map(row))];
   return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
-    group("가장 최근 (하루 안)", fresh), group("이전에 본 값 (지금과 다를 수 있음)", earlier),
+    group("가장 최근 (하루 안)", fresh),
+    earlier.length > 0 && h("details", {}, h("summary", {}, `지난 값 ${earlier.length}곳 보기 (지금과 다를 수 있음)`), h("ul", { className: "dots" }, earlier.map(row))),
     unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
       h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
     h("p", { className: "legend" }, h("i", { className: "dot full" }), "수하물 포함", h("i", { className: "dot half" }), "일부", h("i", { className: "dot empty" }), "미확인·미포함"));

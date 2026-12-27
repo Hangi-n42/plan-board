@@ -257,6 +257,20 @@ export function panelFares(panel) {
       depart: t.depart, return: t.return, price_krw: String(s.price), source: `${s.seller} (${s.out ?? ""})` }))));
 }
 
+// 결제 화면까지 열어 확인한 값. 확인한 지 stale일 안이면 그 날짜의 대표 가격으로 쓴다(목록가보다 우선).
+export function withVerified(fares, panel, now) {
+  const out = Object.fromEntries(Object.entries(fares).map(([route, cells]) => [route, { ...cells }]));
+  for (const r of (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복"))) {
+    const route = `김해-${r.name.replace(" 왕복", "")}`;
+    for (const [key, t] of Object.entries(r.trips)) {
+      const x = (t.sellers ?? []).filter((s) => s.verified && daysBetween(s.at.slice(0, 10), now) <= (panel.stale_days ?? 3)
+        && !hiddenTrip({ depart: t.depart, return: t.return, source: s.out })).sort((a, b) => a.price - b.price)[0];
+      if (x) (out[route] ??= {})[key] = { depart: t.depart, return: t.return, price: x.price, at: x.at, source: `${x.seller} (${x.out ?? ""})`, back: x.back ?? "", verified: true };
+    }
+  }
+  return out;
+}
+
 export function faresByRoute(rows) {
   const out = {};
   // 4박5일은 같은 날 본 값 가운데 싼 것, 나머지는 마지막에 적은 것
@@ -554,7 +568,7 @@ export function tripSignals(target, { fares, panel, window: w, now }) {
   const offers = [];
   for (const r of (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복") && target.text.includes(x.name.split(" ")[0]))) {
     for (const t of Object.values(r.trips)) {
-      for (const x of t.sellers ?? []) offers.push({ basis: "time", route: r.code, depart: t.depart, return: t.return, price: x.price, at: x.at, seller: x.seller, out: x.out });
+      for (const x of t.sellers ?? []) offers.push({ basis: "time", route: r.code, depart: t.depart, return: t.return, price: x.price, at: x.at, seller: x.seller, out: x.out, verified: x.verified, baggage: x.baggage });
     }
   }
   for (const route of [...new Set((fares ?? []).map((x) => x.route))].filter((x) => target.text.includes(x.split("-").at(-1)))) {
@@ -570,10 +584,14 @@ export function tripSignals(target, { fares, panel, window: w, now }) {
       const key = `${o.route.replace(/^김해-/, "")}|${o.depart}`;
       byDate.set(key, [...(byDate.get(key) ?? []), o]);
     }
+    const recent = (o) => daysBetween(o.at.slice(0, 10), now) <= stale;
     const list = [...byDate.values()].map((same) => byFreshness(same)[0][0]).sort((a, b) => a.price - b.price);
-    const fresh = list.filter((o) => daysBetween(o.at.slice(0, 10), now) <= stale);
-    const best = fresh[0] ?? list[0] ?? null;
-    return { kind, best, goal, diff: best ? best.price - goal : null, under: new Set(fresh.filter((o) => o.price <= goal).map((o) => o.depart)).size,
+    const fresh = list.filter(recent);
+    // 결제 화면에서 확인한 값이 있으면 그것을 대표로 하고, 더 싼 목록가는 참고로만 돌려준다.
+    const checked = [...byDate.values()].flat().filter((o) => o.verified && recent(o)).sort((a, b) => a.price - b.price)[0];
+    const best = checked ?? fresh[0] ?? list[0] ?? null;
+    const listed = checked && fresh[0] && fresh[0].price < checked.price ? fresh[0] : null;
+    return { kind, best, listed, goal, diff: best ? best.price - goal : null, under: new Set(fresh.filter((o) => o.price <= goal).map((o) => o.depart)).size,
       state: !best ? "none" : !fresh.length ? "old" : best.price <= goal ? "buy" : "wait" };
   });
 }

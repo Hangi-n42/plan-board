@@ -269,3 +269,13 @@ test("결제 화면에서 확인 안 된 값은 최저가에 쓰지 않는다", 
     { ...row, price_krw: "382900", source: "스카이스캐너 (KE 2133 17:30 출발) 결제 화면에서 확인 안 됨" }];
   assert.deepEqual(shownFares(rows).map((r) => r.price_krw), ["410700"]);
 });
+
+test("결제 화면에서 확인한 값이 있으면 더 싼 목록가보다 먼저 쓴다", async () => {
+  const { tripSignals, withVerified } = await import("./logic.js");
+  const sell = (seller, price, verified) => ({ seller, price, verified, at: "2030-03-01 10:00", out: "KE 2133 17:30" });
+  const panel = { routes: [{ code: "N", name: "나 왕복", trips: {
+    "2030-03-02~2030-03-07": { depart: "2030-03-02", return: "2030-03-07", sellers: [sell("카약", 410000, false), sell("트립닷컴", 412000, true)] } } }] };
+  const eve = tripSignals({ text: "나 왕복", amount: "420000" }, { fares: [], panel, now: "2030-03-02" })[1];
+  assert.deepEqual([eve.best.price, eve.listed.price], [412000, 410000]);
+  assert.equal(withVerified({}, panel, "2030-03-02")["김해-나"]["2030-03-02~2030-03-07"].price, 412000);
+});
