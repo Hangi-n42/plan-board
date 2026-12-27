@@ -271,6 +271,14 @@ export function withVerified(fares, panel, now) {
   return out;
 }
 
+// 판매처별 지난 목록가와 견준 판정을 한 줄로. 기록이 적으면 판정하지 않고 날 수만 말한다.
+export function trendText(t) {
+  if (!t) return "";
+  const range = t.days > 1 ? ` · ${manwon(t.first)}→${manwon(t.last)}` : "";
+  const ref = t.ref ? ` · 참고 ${Number(t.ref.depart.slice(5, 7))}/${Number(t.ref.depart.slice(8))}~${Number(t.ref.return.slice(8))} 일정 ${manwon(t.ref.low)}~${manwon(t.ref.high)}` : "";
+  return `${t.verdict} (목록가 ${t.days}일치)${range}${ref}`;
+}
+
 export function faresByRoute(rows) {
   const out = {};
   // 4박5일은 같은 날 본 값 가운데 싼 것, 나머지는 마지막에 적은 것
