@@ -232,9 +232,25 @@ export function parseCsv(text) {
 }
 
 // { 노선: { "출발~귀국": { depart, return, price, at, source } } }. 같은 조합은 가장 최근에 본 값.
+// 4박5일의 저녁 출발(15시 이후)은 그렇게 가지 않기로 해서 화면에서 뺀다.
+const fourNights = (r) => isDate(r.depart) && isDate(r.return) && daysBetween(r.depart, r.return) === 4;
+export function hiddenTrip(r) {
+  return fourNights(r) && /(1[5-9]|2[0-3]):\d{2}/.test(r.source ?? "");
+}
+
+// 판매처 비교의 4박5일 왕복 값도 '시간대 무관'에 넣는다. 저녁 출발을 빼도 달력이 비지 않게.
+export function panelFares(panel) {
+  return (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복")).flatMap((x) => Object.values(x.trips)
+    .filter((t) => fourNights(t))
+    .flatMap((t) => (t.sellers ?? []).map((s) => ({ checked_at: s.at.slice(0, 10), route: `김해-${x.name.replace(" 왕복", "")}`,
+      depart: t.depart, return: t.return, price_krw: String(s.price), source: `${s.seller} (${s.out ?? ""})` }))));
+}
+
 export function faresByRoute(rows) {
   const out = {};
-  for (const r of [...rows].sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))) {
+  // 4박5일은 같은 날 본 값 가운데 싼 것, 나머지는 마지막에 적은 것
+  const order = (a, b) => (a.checked_at !== b.checked_at ? (a.checked_at < b.checked_at ? -1 : 1) : fourNights(a) && fourNights(b) ? num(b.price_krw) - num(a.price_krw) : 0);
+  for (const r of rows.filter((x) => !hiddenTrip(x)).sort(order)) {
     const price = num(r.price_krw);
     if (!price || !isDate(r.depart) || !isDate(r.return)) continue;
     (out[r.route] ??= {})[`${r.depart}~${r.return}`] =
@@ -279,8 +295,10 @@ export function byDeparture(list) {
     const found = list.filter((x) => isMorning(x.out) === morning);
     return found.length ? byFreshness(found)[0][0] : null;
   };
-  const am = pick(true), pm = pick(false), hour = departHour(pm?.out);
-  return { am, pm, diff: am && pm ? am.price - pm.price : null, impact: hour === null ? "" : hour >= 15 ? "첫날 관광 어려움" : "첫날 일부만 관광" };
+  const am = pick(true), pm = pick(false), unknown = pick(null), hour = departHour(pm?.out);
+  // 오전 값보다 하루 넘게 묵은 '시각 미확인' 값은 나란히 놓지 않는다.
+  const current = unknown && (!am || stamp(am.at) - stamp(unknown.at) <= 864e5) ? unknown : null;
+  return { am, pm, unknown: current, diff: am && pm ? am.price - pm.price : null, impact: hour === null ? "" : hour >= 15 ? "첫날 관광 어려움" : "첫날 일부만 관광" };
 }
 
 // "구글 항공권 자동 (KE 2133 17:30 출발)" -> 본 곳, 가는 편, 자동인지.
@@ -294,7 +312,7 @@ export function siteOffers(rows, route, depart, ret) {
   const bySite = new Map();
   for (const r of [...rows].sort((a, b) => (a.checked_at < b.checked_at ? -1 : 1))) {
     const price = num(r.price_krw);
-    if (!price || r.route !== route || r.depart !== depart || r.return !== ret) continue;
+    if (!price || r.route !== route || r.depart !== depart || r.return !== ret || hiddenTrip(r)) continue;
     const s = seenSource(r.source);
     bySite.set(s.site, { seller: s.site, price, at: r.checked_at, out: s.out, back: "", baggage: "미확인", how: s.how });
   }
