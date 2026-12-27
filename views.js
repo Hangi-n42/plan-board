@@ -178,7 +178,7 @@ function detail(app, f, r, c, basis) {
     h("div", {}, h("p", {}, r.name), from && to && h("p", { className: "leg" }, `${from} ⇄ ${to}`),
       h("h2", {}, `${dateLabel(c.depart)} 출발, ${dateLabel(c.return)} 귀국`)),
     h("div", { className: "stub" }, h("p", { className: c.verified ? "kind-tag checked" : "kind-tag" }, c.verified ? "결제 화면에서 확인한 값" : "목록가 · 결제 화면에서 확인 전"),
-      h("p", { className: "big" }, won(c.price)), h("p", {}, `1인 왕복 · 두 사람 ${won(c.price * 2)}`)))];
+      h("p", { className: "big" }, won(c.price)), h("p", {}, `1인 왕복 · 두 사람 ${won(c.price * 2)}`), c.verified && c.deal && h("p", {}, `조건부 할인: ${c.deal}`)))];
   const search = external(/^https:\/\/www\.google\.com\//.test(c.trip?.google_url) ? c.trip.google_url : googleFlights(r.name, c), "구글 항공권에서 다시 보기", icon("external-link"));
   search.prepend(brand("구글").firstChild);
   search.className = "button";

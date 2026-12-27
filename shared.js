@@ -60,7 +60,8 @@ export function signals(app, f) {
         x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
           h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
           h("p", { className: x.best.verified ? "kind-tag checked" : "kind-tag" }, x.best.verified ? `결제 화면에서 확인${x.best.baggage === "포함" ? " · 위탁수하물 포함" : ""}` : "목록가 · 결제 화면에서 확인 전"),
-          where(x), h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
+          where(x), x.best.deal && h("p", { className: "muted" }, `${x.best.deal}에도 살 수 있어요(해당 결제 수단만).`),
+          h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
           : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))));
   });
 }
