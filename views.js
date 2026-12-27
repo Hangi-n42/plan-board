@@ -1,4 +1,4 @@
-import { bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, splitWatch, topLines, trendText } from "./logic.js";
+import { bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, splitWatch, topLines } from "./logic.js";
 import { brand } from "./brands.js";
 import { cardRows } from "./cards.js";
 import { compare } from "./compare.js";
@@ -241,6 +241,13 @@ function departures(app, r, c) {
     h("ul", { className: "chips" }, flags.map((t) => h("li", {}, t))));
 }
 
+// 판정에 필요한 5일 가운데 며칠치가 모였는지 칸으로. 다 차면 판정을 글로 붙인다.
+function records(t) {
+  const label = t.days < 5 ? `${t.days}/5일` : t.verdict;
+  return h("small", { className: "records", role: "img", "aria-label": `가격 기록 5일 중 ${Math.min(t.days, 5)}일, ${t.verdict}` },
+    "기록", h("span", {}, [0, 1, 2, 3, 4].map((i) => h("i", { className: i < t.days ? "on" : "" }))), label);
+}
+
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
 function compareSites(list, { unverified, trends }) {
   const [fresh, earlier] = byFreshness(list);
@@ -256,13 +263,12 @@ function compareSites(list, { unverified, trends }) {
       h("b", {}, won(x.price)),
       x.verified && h("em", {}, "결제 화면 확인"),
       h("small", {}, brand(f.airline), ` ${f.time} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} · 수하물 ${x.baggage}`),
-      trends?.[x.seller] && h("small", { className: "trend-line" }, trendText(trends[x.seller])));
+      trends?.[x.seller] && records(trends[x.seller]));
   };
   const group = (name, rows) => rows.length > 0 && [h("p", { className: "group" }, name), h("ul", { className: "dots" }, rows.map(row))];
   return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교 (1인 왕복)`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
     group("가장 최근 (하루 안)", fresh),
-    h("p", { className: "muted" }, "판정은 그 판매처의 같은 날짜·항공사·수하물 조건 목록가가 5일치 이상일 때만 해요. 최저 근처면 살 만함, 최고 근처면 비싼 편."),
     earlier.length > 0 && h("details", {}, h("summary", {}, `지난 값 ${earlier.length}곳 보기 (지금과 다를 수 있음)`), h("ul", { className: "dots" }, earlier.map(row))),
     unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
       h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
