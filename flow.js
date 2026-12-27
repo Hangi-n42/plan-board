@@ -1,6 +1,6 @@
 // 지난 가격 선과, 앞으로 값이 어느 띠에 들어오면 어떻게 할지를 한 그림에. 예측선은 그리지 않는다.
 import { dateLabel, manwon } from "./logic.js";
-import { h, s, won } from "./ui.js";
+import { h, s, tag, won } from "./ui.js";
 
 const day = (d) => Date.parse(`${d}T00:00:00+09:00`) / 864e5;
 
@@ -57,6 +57,6 @@ export function priceFlow(trip, today_) {
     svg,
     h("ul", { className: "flow-key" },
       h("li", {}, h("i", { className: "k-line" }), `구글 ${md(last[0])} 최저 ${manwon(last[1])}`),
-      now && h("li", {}, h("i", { className: old ? "k-checked old" : "k-checked" }), `${old ? "지난 " : ""}결제 확인 ${manwon(now)} (${md(latest)})`)),
+      now && h("li", {}, h("i", { className: old ? "k-checked old" : "k-checked" }), old ? "지난 " : "", tag("paid"), ` ${manwon(now)} (${md(latest)})`)),
     h("p", { className: "muted" }, `구글 값은 항공편·수하물이 고정 안 됨. 점 사이는 이은 것.${g.forecast ? ` ${g.forecast}.` : ""}`));
 }
