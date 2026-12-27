@@ -4,9 +4,16 @@ import { h, s, won } from "./ui.js";
 
 const day = (d) => Date.parse(`${d}T00:00:00+09:00`) / 864e5;
 
-export function priceFlow(trip, now) {
+const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
+export function priceFlow(trip, today_) {
   const g = trip?.google_range;
-  if (!g?.points?.length) return null;
+  if (!g?.points?.length || !g.buy) return null;
+  // 결제 화면 확인값은 자동으로 갱신되지 않는다. 가장 최근에 확인한 것을 날짜와 함께 보이고, 3일이 지나면 빈 마름모로 바꾼다.
+  const seen = (trip.sellers ?? []).filter((x) => x.verified);
+  const latest = seen.map((x) => x.at.slice(0, 10)).sort().at(-1);
+  const now = latest ? Math.min(...seen.filter((x) => x.at.startsWith(latest)).map((x) => x.price)) : null;
+  const old = latest && (day(today_) - day(latest) > 3);
   const W = Math.max(300, Math.min((document.querySelector("main")?.clientWidth || 390) - 60, 920)), H = 250, L = 44, R = 8, T = 22, B = 26;
   const last = g.points.at(-1), t0 = day(g.points[0][0]), today = day(last[0]), t1 = today + 14;
   const all = [g.low, g.high, g.buy, g.ok, ...(now ? [now] : [])];
@@ -18,7 +25,7 @@ export function priceFlow(trip, now) {
   const text = (tx, ty, str, cls, anchor = "start") => { const e = s("text", { x: tx, y: ty, "text-anchor": anchor, class: cls ?? "" }); e.textContent = str; return e; };
   const line = (x1, y1, x2, y2, cls) => s("line", { x1, y1, x2, y2, class: cls });
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label":
-    `구글 ${g.days}일 가격 흐름. 최저 ${won(g.low)}, 중간 ${won(g.median)}, 최고 ${won(g.high)}, ${dateLabel(last[0])} ${won(last[1])}.` });
+    `구글 가격 흐름 ${g.days}개 값. 최저 ${won(g.low)}, 중간 ${won(g.median)}, 최고 ${won(g.high)}, ${dateLabel(last[0])} ${won(last[1])}.` });
   const band = (top, bottom, cls, label) => {
     svg.append(s("rect", { x: split, y: y(top), width: W - R - split, height: Math.max(0, y(bottom) - y(top)), class: cls }),
       text((split + W - R) / 2, (y(top) + y(bottom)) / 2 + 4, label, "band-label", "middle"));
@@ -29,8 +36,8 @@ export function priceFlow(trip, now) {
   for (const [v, name] of [[g.high, "최고"], [g.median, "중간"], [g.low, "최저"]]) {
     svg.append(line(L, y(v), split, y(v), "grid"), text(L - 4, y(v) + 4, manwon(v), "", "end"), text(L + 3, y(v) - 3, name));
   }
-  svg.append(line(split, T - 6, split, H - B, "today-line"), text(split - 3, T - 9, "오늘", "", "end"));
-  if (g.event && day(g.event[0]) <= t1) {
+  svg.append(line(split, T - 6, split, H - B, "today-line"), text(split - 3, T - 9, `${md(last[0])} 수집`, "", "end"));
+  if (g.event && day(g.event[0]) > today && day(g.event[0]) <= t1) {
     const ex = x(day(g.event[0]));
     svg.append(line(ex, T - 6, ex, H - B, "event-line"), text(ex + 3, T - 9, `${Number(g.event[0].slice(5, 7))}/${Number(g.event[0].slice(8))} 할증료↓`));
   }
@@ -42,14 +49,14 @@ export function priceFlow(trip, now) {
   if (now) {
     // 결제 화면에서 확인한 값은 종류가 달라 마름모로 따로 찍는다.
     const cx = split, cy = y(now);
-    svg.append(s("rect", { x: cx - 6, y: cy - 6, width: 12, height: 12, transform: `rotate(45 ${cx} ${cy})`, class: "flow-checked" }));
+    svg.append(s("rect", { x: cx - 6, y: cy - 6, width: 12, height: 12, transform: `rotate(45 ${cx} ${cy})`, class: old ? "flow-checked old" : "flow-checked" }));
   }
   for (const d of [g.points[0][0], last[0]]) svg.append(text(x(day(d)), H - 8, `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`, "", d === last[0] ? "middle" : "start"));
   return h("figure", { className: "flow" },
     h("figcaption", {}, h("b", {}, `${dateLabel(trip.depart)}~${dateLabel(trip.return)} 가격 흐름`)),
     svg,
     h("ul", { className: "flow-key" },
-      h("li", {}, h("i", { className: "k-line" }), `구글 오늘 최저 ${manwon(last[1])}`),
-      now && h("li", {}, h("i", { className: "k-checked" }), `결제 확인 ${manwon(now)}`)),
+      h("li", {}, h("i", { className: "k-line" }), `구글 ${md(last[0])} 최저 ${manwon(last[1])}`),
+      now && h("li", {}, h("i", { className: old ? "k-checked old" : "k-checked" }), `${old ? "지난 " : ""}결제 확인 ${manwon(now)} (${md(latest)})`)),
     h("p", { className: "muted" }, `구글 값은 항공편·수하물이 고정 안 됨. 점 사이는 이은 것.${g.forecast ? ` ${g.forecast}.` : ""}`));
 }

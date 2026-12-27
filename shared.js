@@ -66,7 +66,7 @@ export function signals(app, f) {
           where(x), x.best.deal && h("p", { className: "muted" }, `${x.best.deal}에도 살 수 있어요(해당 결제 수단만).`),
           h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
           : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))),
-      found.map((x) => x.best && priceFlow(tripOf(x.best), x.best.verified ? x.best.price : null)));
+      (extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips)).map((t) => priceFlow(t, now)));
   });
 }
 
