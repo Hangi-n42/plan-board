@@ -244,3 +244,11 @@ test("'아침'과 '오전'은 같은 항공편 줄로 본다", () => {
   assert.equal(lines.length, 1);
   assert.equal(lines[0].points.size, 2);
 });
+
+test("감시 기록은 직접 조회와 나누고, 한 번뿐인 감시 값은 뺀다", async () => {
+  const { splitWatch } = await import("./logic.js");
+  const got = splitWatch([["2026-12-21 01:00", "마이트립", "", 1], ["2026-12-21 01:47", "마이트립(감시)", "", 2],
+    ["2026-12-21 02:47", "마이트립(감시)", "", 3], ["2026-12-21 01:47", "트립닷컴(감시)", "", 4]]);
+  assert.deepEqual(got.direct.map((p) => p[3]), [1]);
+  assert.deepEqual(got.watch.map((p) => [p[1], p[3]]), [["마이트립", 2], ["마이트립", 3]]);
+});

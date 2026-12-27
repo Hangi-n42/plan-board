@@ -355,6 +355,17 @@ export function topLines(history, { limit = 5, staleDays = 3, hours: width = 48 
   return { hours, lines: top };
 }
 
+// 판매처 이름 끝에 (감시)가 붙은 값은 자동 감시 기록. 한 번만 본 감시 값은 추이가 아니라서 뺀다.
+export function splitWatch(history) {
+  const direct = [], seen = new Map();
+  for (const [at, seller, ...rest] of history ?? []) {
+    if (!seller.endsWith("(감시)")) { direct.push([at, seller, ...rest]); continue; }
+    const name = seller.slice(0, -4);
+    seen.set(name, [...(seen.get(name) ?? []), [at, name, ...rest]]);
+  }
+  return { direct, watch: [...seen.values()].filter((points) => points.length > 1).flat() };
+}
+
 export function lowHistory(trip) {
   const low = new Map();
   for (const points of Object.values(trip?.series ?? {})) {
