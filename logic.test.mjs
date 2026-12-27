@@ -224,3 +224,8 @@ test("4박5일 저녁 출발은 빼고 5박6일은 남긴다", () => {
   assert.equal(fares["2027-02-22~2027-02-26"].price, 456033);
   assert.equal(fares["2027-02-22~2027-02-27"].price, 410700);
 });
+
+test("저녁편 기록보다 묵은 시각 미확인 값은 함께 뺀다", () => {
+  const row = (checked_at, price, source) => ({ checked_at, route: "김해-나고야", depart: "2027-02-13", return: "2027-02-17", price_krw: price, source });
+  assert.equal(faresByRoute([row("2026-12-24", "430300", "구글 항공권"), row("2026-12-27", "430000", "구글 항공권 자동 (KE 2133 17:30 출발)")])["김해-나고야"], undefined);
+});
