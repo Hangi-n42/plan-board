@@ -242,7 +242,7 @@ export function hiddenTrip(r) {
 export function shownFares(rows) {
   const key = (r) => `${r.route} ${r.depart} ${r.return}`, evening = new Map();
   for (const r of rows.filter(hiddenTrip)) if (!evening.has(key(r)) || r.checked_at > evening.get(key(r))) evening.set(key(r), r.checked_at);
-  const unknown = (r) => !/\d{1,2}:\d{2}|오전/.test(r.source ?? "");
+  const unknown = (r) => !/\d{1,2}:\d{2}|오전|아침/.test(r.source ?? "");
   return rows.filter((r) => !hiddenTrip(r) && !(unknown(r) && evening.has(key(r)) && r.checked_at.slice(0, 10) <= evening.get(key(r)).slice(0, 10)));
 }
 
@@ -286,15 +286,15 @@ export function flightInfo(text) {
   if (!t) return { airline: "항공사 미확인", time: "시각 미확인" };
   const code = /^([A-Z][A-Z0-9]|[0-9][A-Z])\s?\d{2,4}/.exec(t)?.[1];
   const time = /\d{1,2}:\d{2}/.exec(t)?.[0];
-  const name = t.replace(/\s*(\d{1,2}:\d{2}.*|오전)/, "").trim();
-  return { airline: code ? AIRLINES[code] ?? code : name || "항공사 미확인", time: time ?? (t.includes("오전") ? "오전(시각 미확인)" : "시각 미확인") };
+  const name = t.replace(/\s*(\d{1,2}:\d{2}.*|오전|아침)/, "").trim();
+  return { airline: code ? AIRLINES[code] ?? code : name || "항공사 미확인", time: time ?? (/오전|아침/.test(t) ? "오전(시각 미확인)" : "시각 미확인") };
 }
 
 // 가는 편 출발이 오전인지 오후인지. 모르면 null.
 const departHour = (text) => (/(\d{1,2}):\d{2}/.exec(text ?? "") ? Number(/(\d{1,2}):\d{2}/.exec(text)[1]) : null);
 function isMorning(text) {
   const hour = departHour(text);
-  return hour === null ? (text ?? "").includes("오전") || null : hour < 12;
+  return hour === null ? /오전|아침/.test(text ?? "") || null : hour < 12;
 }
 
 // 같은 날짜의 값들을 오전 출발과 오후·저녁 출발로 나눠 각각의 최저(하루 안에 본 값 먼저)를 고른다.
@@ -332,6 +332,27 @@ export function byFreshness(list) {
   const newest = Math.max(...list.map((s) => stamp(s.at)));
   const sorted = [...list].sort((a, b) => a.price - b.price);
   return [sorted.filter((s) => newest - stamp(s.at) <= 864e5), sorted.filter((s) => newest - stamp(s.at) > 864e5)];
+}
+
+// 지금 가장 싼 항공편 5개의 시간별 가격. 한 줄은 '판매처 + 항공사'이고, 최근 확인이 오래된 것은 뺀다.
+export function topLines(history, { limit = 5, staleDays = 3, hours: width = 6 } = {}) {
+  const lines = new Map();
+  for (const [at, seller, out, price] of [...(history ?? [])].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const { airline, time } = flightInfo(out), id = `${seller}|${airline}`, hour = at.slice(0, 13);
+    const line = lines.get(id) ?? { seller, airline, points: new Map() };
+    line.time = time;
+    line.points.set(hour, Math.min(line.points.get(hour) ?? Infinity, price));
+    lines.set(id, line);
+  }
+  const all = [...lines.values()].map((l) => {
+    const [hour, price] = [...l.points].at(-1);
+    return { ...l, hour, price };
+  });
+  if (!all.length) return { hours: [], lines: [] };
+  const newest = Math.max(...all.map((l) => stamp(`${l.hour}:00`)));
+  const top = all.filter((l) => newest - stamp(`${l.hour}:00`) <= staleDays * 864e5).sort((a, b) => a.price - b.price).slice(0, limit);
+  const hours = [...new Set(top.flatMap((l) => [...l.points.keys()]))].sort().slice(-width);
+  return { hours, lines: top };
 }
 
 export function lowHistory(trip) {

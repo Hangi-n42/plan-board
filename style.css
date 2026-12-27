@@ -581,3 +581,14 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .departures small { display: block; font-size: 12px; color: var(--dim); }
 .departures em { display: inline-block; margin-top: 6px; font-style: normal; font-size: 13px; font-weight: 700; background: var(--high); border-radius: 6px; padding: 2px 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hourly .series { fill: none; stroke-width: 2.5; } .hourly .mark { stroke: none; }
+.hourly .n0, .keys i.n0 { stroke: var(--red); fill: var(--red); background: var(--red); }
+.hourly .n1, .keys i.n1 { stroke: #f2790f; fill: #f2790f; background: #f2790f; }
+.hourly .n2, .keys i.n2 { stroke: #d61fc4; fill: #d61fc4; background: #d61fc4; }
+.hourly .n3, .keys i.n3 { stroke: #2b73d6; fill: #2b73d6; background: #2b73d6; }
+.hourly .n4, .keys i.n4 { stroke: #16916f; fill: #16916f; background: #16916f; }
+.hourly .series.n0, .hourly .series.n1, .hourly .series.n2, .hourly .series.n3, .hourly .series.n4 { fill: none; }
+.keys { list-style: none; padding: 0; margin: 8px 0; }
+.keys li { display: flex; align-items: center; gap: 8px; font-size: 14px; padding-block: 3px; }
+.keys i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.keys b { margin-left: auto; }

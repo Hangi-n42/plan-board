@@ -1,5 +1,4 @@
-import {
-  bestSeller, calendar, dateLabel, daysBetween, isDate, lowHistory, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture } from "./logic.js";
+import { bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, topLines } from "./logic.js";
 import { cardRows } from "./cards.js";
 import { compare } from "./compare.js";
 import { food } from "./food.js";
@@ -100,7 +99,7 @@ function price(app, root, arg) {
   const cells = r ? calendar(w, nights, r.cells) : [];
   const all = cells.filter((c) => c.price).map((c) => c.price);
   // 4박5일에서 출발 시각을 모르는 값은 '최저'로 치지 않고 '시각?'을 붙인다.
-  const unsure = (c) => basis === "all" && nights === 4 && !/\d{1,2}:\d{2}|오전/.test(c.source ?? "");
+  const unsure = (c) => basis === "all" && nights === 4 && !/\d{1,2}:\d{2}|오전|아침/.test(c.source ?? "");
   const sure = cells.filter((c) => c.price && !unsure(c)).map((c) => c.price);
   const low = Math.min(...(sure.length ? sure : all));
   const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low && (!sure.length || !unsure(c))) ?? cells.find((c) => c.price);
@@ -189,7 +188,8 @@ function detail(app, f, r, c, basis) {
   const leg = (label, text) => { const x = flightInfo(text); return h("div", {}, h("dt", {}, label), h("dd", {}, h("b", {}, x.time), h("span", {}, x.airline))); };
   head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
     h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, top.seller), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
-  return box(head, list.length > 0 && compareSites(list), basis === "time" && trend(trip),
+  const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
+  return box(head, hourly(history, app.extras.panel?.stale_days), list.length > 0 && compareSites(list),
     h("div", { className: "searches" }, search, searches, addPrice(app)));
 }
 
@@ -244,29 +244,35 @@ function compareSites(list) {
     h("p", { className: "legend" }, h("i", { className: "dot full" }), "수하물 포함", h("i", { className: "dot half" }), "일부", h("i", { className: "dot empty" }), "미확인·미포함"));
 }
 
-function trend(trip) {
-  const low = lowHistory(trip);
-  const google = (trip.google ?? []).map(([at, price]) => ({ at, t: Date.parse(`${at.slice(0, 10)}T00:00:00+09:00`), price }));
-  const points = [...google, ...low];
-  if (new Set(points.map((p) => p.t)).size < 2) return h("p", { className: "muted" }, "가격 추이는 기록이 이틀 이상 쌓이면 그래프로 보여요.");
-  const W = Math.max(280, Math.min(($("main").clientWidth || 390) - 40, 480)), H = 210, L = 44, R = 12, T = 14, B = 28;
-  const t0 = Math.min(...points.map((p) => p.t)), t1 = Math.max(...points.map((p) => p.t));
-  const lo = Math.floor(Math.min(...points.map((p) => p.price)) / 20000) * 20000, hi = Math.ceil(Math.max(...points.map((p) => p.price)) / 20000) * 20000 || lo + 20000;
-  const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R), y = (v) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B);
-  const path = (list) => list.map((p) => `${x(p.t).toFixed(1)},${y(p.price).toFixed(1)}`).join(" ");
+// 지금 싼 항공편 5개를 확인한 시각(시간 단위)마다 점으로 찍고 선으로 잇는다. 한 번만 본 것은 점 하나.
+function hourly(history, staleDays) {
+  const { hours, lines } = topLines(history, { staleDays });
+  if (!lines.length) return null;
+  const W = Math.max(300, Math.min(($("main").clientWidth || 390) - 40, 480)), H = 240, L = 46, R = 22, T = 12, B = 40;
+  const prices = lines.flatMap((l) => hours.map((h) => l.points.get(h)).filter(Boolean));
+  const lo = Math.floor(Math.min(...prices) / 10000) * 10000, hi = Math.max(Math.ceil(Math.max(...prices) / 10000) * 10000, lo + 20000);
+  const x = (i) => (hours.length === 1 ? (L + W - R) / 2 : L + 14 + (i / (hours.length - 1)) * (W - L - R - 28));
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const label = (tx, ty, anchor, text) => { const e = s("text", { x: tx, y: ty, "text-anchor": anchor }); e.textContent = text; return e; };
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `최저가 추이, ${manwon(points[0].price)}에서 ${manwon(low.at(-1)?.price ?? points.at(-1).price)}` });
-  for (let i = 0; i <= 2; i++) {
-    const v = lo + ((hi - lo) * i) / 2;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `싼 항공편 ${lines.length}개의 시간별 가격` });
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + ((hi - lo) * i) / 4;
     svg.append(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }), label(L - 6, y(v) + 4, "end", manwon(v)));
   }
-  const day = (t) => { const d = new Date(t + 9 * 36e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
-  svg.append(label(L, H - 8, "start", day(t0)), label(W - R, H - 8, "end", day(t1)));
-  if (google.length) svg.append(s("polyline", { points: path(google), class: "past" }));
-  svg.append(s("polyline", { points: path(low), class: "line" }));
-  for (const p of low.slice(-12)) svg.append(s("circle", { cx: x(p.t), cy: y(p.price), r: 3, class: "point" }));
-  return h("div", { className: "trend" }, h("h3", {}, "가격 추이"), svg,
-    h("p", { className: "legend" }, h("i", { className: "line" }), "기록한 최저가", google.length > 0 && [h("i", { className: "past" }), "구글이 보여 준 과거 가격"]));
+  hours.forEach((h, i) => svg.append(label(x(i), H - 22, "middle", `${Number(h.slice(5, 7))}/${Number(h.slice(8, 10))}`), label(x(i), H - 8, "middle", `${Number(h.slice(11, 13))}시`)));
+  [...lines].reverse().forEach((l) => {
+    const k = lines.indexOf(l);
+    const points = hours.map((h, i) => (l.points.has(h) ? [x(i), y(l.points.get(h)), h, l.points.get(h)] : null)).filter(Boolean);
+    if (points.length > 1) svg.append(s("polyline", { points: points.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "), class: `series n${k}` }));
+    for (const [cx, cy, h, price] of points) {
+      const tip = s("title", {}); tip.textContent = `${l.seller} ${won(price)} (${h.slice(5)}시 확인)`;
+      const dot = s("circle", { cx, cy, r: 4.5, class: `mark n${k}` }); dot.append(tip); svg.append(dot);
+    }
+  });
+  return h("div", { className: "trend hourly" }, h("h3", {}, `싼 항공편 ${lines.length}개, 시간별 가격`), svg,
+    h("ol", { className: "keys" }, lines.map((l, k) => h("li", {}, h("i", { className: `n${k}` }),
+      h("span", {}, `${l.seller} · ${l.airline} ${l.time}`), h("b", {}, won(l.price))))),
+    h("p", { className: "muted" }, "가로축은 확인한 시각. 점 하나는 한 번만 본 값"));
 }
 
 // ---------- 문서 ----------
