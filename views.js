@@ -262,7 +262,7 @@ function compareSites(list, { unverified, trends }) {
       h("span", { className: "track", "aria-hidden": "true" }, h("i", { className: `dot ${bag}`, css: { left: `${at(x.price)}%` } })),
       h("b", {}, won(x.price)),
       x.verified && h("em", {}, "결제 화면 확인"),
-      h("small", {}, brand(f.airline), ` ${f.time} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} · 수하물 ${x.baggage}`),
+      h("small", {}, brand(f.airline), ` ${f.time} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} · 수하물 ${x.baggage}${/자동/.test(x.how ?? "") ? " · 자동 수집(결제 전 확인 아님)" : ""}`),
       trends?.[x.seller] && records(trends[x.seller]));
   };
   const group = (name, rows) => rows.length > 0 && [h("p", { className: "group" }, name), h("ul", { className: "dots" }, rows.map(row))];
