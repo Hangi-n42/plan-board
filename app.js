@@ -352,6 +352,7 @@ async function refresh(force = false) {
       store.set("cache", latest);
     }
     const was = sync.text;
+    if (!app.canEdit && app.gh.site?.updated && app.extrasReady && app.gh.site.updated !== app.extras.updated) loadExtras();
     setSync(app.gh.saved ? "오프라인" : "최신", app.gh.saved);
     if (latest || first || Boolean(app.gh.saved) !== (was === "오프라인")) render();
     keepForLater();

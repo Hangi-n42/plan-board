@@ -686,3 +686,18 @@ export function nightsByPlace(plan) {
   for (const d of plan.days) if (d.stay) out[d.stay] = (out[d.stay] ?? 0) + 1;
   return out;
 }
+
+// 가격을 종류별로 마지막에 받은 시각. 값이 없으면 빈 문자열.
+export function lastChecked(panel, extras = {}) {
+  const trips = (panel?.routes ?? []).flatMap((r) => Object.values(r.trips ?? {}));
+  const sellers = trips.flatMap((t) => t.sellers ?? []);
+  const history = trips.flatMap((t) => t.history ?? []);
+  const newest = (values) => values.filter(Boolean).sort().at(-1) ?? "";
+  return {
+    google: newest([...history.filter((x) => x[1] === "구글 항공권").map((x) => x[0]), ...sellers.filter((x) => x.seller === "구글 항공권" && x.how === "자동").map((x) => x.at)]),
+    sellers: newest(sellers.filter((x) => x.how === "자동" && x.seller !== "구글 항공권").map((x) => x.at)),
+    verified: newest(sellers.filter((x) => x.verified).map((x) => x.at)),
+    rates: newest((extras.rates ?? []).map((x) => x.date)),
+    hotels: extras.hotels?.checked ?? "",
+  };
+}
