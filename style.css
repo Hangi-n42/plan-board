@@ -603,7 +603,6 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .departures small .brand, .compare .dots small .brand { font-size: inherit; font-weight: 600; }
 .departures small .brand, .dots small .brand i { line-height: 1; }
 .keys b { white-space: nowrap; }
-.past { margin-top: 32px; max-width: 480px; }
 
 /* 상자 배치: 구역마다 테두리를 두르고, 넓은 화면에서는 여러 열로 채운다. */
 #main { background: var(--soft); }
@@ -613,7 +612,7 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .page.wide section, .page.wide .controls { margin: 0; padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
 .page.wide .signals > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; border: 0; margin-block: 10px; }
 .page.wide .signals > ul > li { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
-.page.wide section.departures, .page.wide section.past { margin: 0; }
+.page.wide section.departures { margin: 0; }
 .board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .stack-col { display: grid; gap: 14px; min-width: 0; }
 .detail { display: contents; }
@@ -622,20 +621,17 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .board .detail .hourly, .board .compare { margin-top: 16px; }
 .board .detail > section > .compare:first-child { margin-top: 0; }
 .board .departures .sides { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.page.wide section.past { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; max-width: none; padding: 0; border: 0; background: none; align-items: start; }
-.past > .trend { padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
-.past > p { grid-column: 1 / -1; }
 .page.wide .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
 .page.wide .ways li { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 @media (min-width: 760px) {
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .board .detail > section:last-child, .board > .past, .board > .ways-box { grid-column: 1 / -1; }
+  .board .detail > section:last-child, .board > .ways-box { grid-column: 1 / -1; }
   .board .detail > section:last-child .dots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 }
 @media (min-width: 1180px) {
   .board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .board .detail > section:last-child { grid-column: 3; grid-row: 1 / span 3; }
-  .board > .past, .board > .ways-box { grid-column: 1 / 3; }
+  .board > .ways-box { grid-column: 1 / 3; }
   .board .detail > section:last-child .dots { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -654,3 +650,17 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .page .stay + .stay { margin-top: 14px; }
 .page.plan .day > .banner, .page.plan .day > .photo { border-radius: 10px; }
 @media (min-width: 900px) { .plan .days { max-width: 1040px; } .page.plan { gap: 0 24px; } }
+
+/* 그래프의 지난 기록 구간 */
+.hourly .segments { margin-block: 6px; }
+.hourly .old-area { fill: var(--soft); stroke: var(--line); }
+.hourly polyline.old { fill: none; stroke-dasharray: 4 3; stroke-width: 1.5; opacity: .7; }
+.hourly .group { font-size: 13px; font-weight: 700; margin-top: 12px; }
+.hourly .n5, .keys i.n5 { stroke: #8a5a00; fill: #8a5a00; background: #8a5a00; }
+.hourly .n6, .keys i.n6 { stroke: #5b4bc4; fill: #5b4bc4; background: #5b4bc4; }
+.hourly .n7, .keys i.n7 { stroke: #6b7280; fill: #6b7280; background: #6b7280; }
+.hourly .n8, .keys i.n8 { stroke: #0e7490; fill: #0e7490; background: #0e7490; }
+.hourly .n9, .keys i.n9 { stroke: #9f1239; fill: #9f1239; background: #9f1239; }
+.keys .flight { flex: 1; min-width: 0; }
+.hourly { min-width: 0; }
+.hourly .keys { padding-right: 2px; }

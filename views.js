@@ -106,8 +106,8 @@ function price(app, root, arg) {
   const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low && (!sure.length || !unsure(c))) ?? cells.find((c) => c.price);
   const set = (change) => { Object.assign(ui, change); app.render(); };
 
-  // 넓은 화면에서는 지난 기록과 총비용 비교가 왼쪽 두 열의 아래를 채운다.
-  const after = () => [pastPlans(app, w), h("div", { className: "ways-box" }, ways(app, f))];
+  // 넓은 화면에서는 총비용 비교가 왼쪽 두 열의 아래를 채운다.
+  const after = () => h("div", { className: "ways-box" }, ways(app, f));
 
   root.replaceChildren(h("div", { className: "page wide" }, head("flight"), signals(app, f),
     h("div", { className: "controls" },
@@ -148,18 +148,15 @@ function otherSearches(route, c) {
   ];
 }
 
-// 지금 후보가 아닌 박수의 날짜에 남아 있는 가격 기록.
-function pastPlans(app, w) {
-  const old = (app.extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips)
-    .filter((t) => !w.nights.includes(daysBetween(t.depart, t.return)) && t.history?.length > 1).map((t) => [r.name, t]));
-  if (!old.length) return null;
-  // 직접 조회와 자동 감시(달러 표시를 환산)는 같은 사이트도 값이 달라서 따로 그린다.
-  return h("section", { className: "past" }, old.map(([name, t]) => {
-    const n = daysBetween(t.depart, t.return), days = `${dateLabel(t.depart)}~${dateLabel(t.return)} (${n}박 ${n + 1}일)`;
-    const { direct, watch } = splitWatch(t.history);
-    const draw = (list, kind) => hourly(list, app.extras.panel?.stale_days, `지난 안 ${name} ${days}: ${kind}`, 200);
-    return [draw(direct, "직접 조회"), watch.length > 0 && draw(watch, "자동 감시")];
-  }), h("p", { className: "muted" }, "지금 후보인 날짜가 아닙니다. 자동 감시는 달러 표시를 환산한 값이고, 일부 값은 카드 할인 적용가예요."));
+// 지금 후보가 아닌 박수로 남아 있는 같은 도시의 가격 기록.
+function pastRecord(app, w, route) {
+  const city = route.replace(/^김해-| 왕복$/g, "");
+  const trips = Object.values((app.extras.panel?.routes ?? []).find((x) => x.name === `${city} 왕복`)?.trips ?? {})
+    .filter((t) => !w.nights.includes(daysBetween(t.depart, t.return)) && t.history?.length > 1);
+  if (!trips.length) return null;
+  const n = daysBetween(trips[0].depart, trips[0].return);
+  const label = `${trips.map((t) => `${dateLabel(t.depart)}~${dateLabel(t.return)}`).join(", ")} (${n}박 ${n + 1}일)`;
+  return { label, ...splitWatch(trips.flatMap((t) => t.history)) };
 }
 
 // 직접 본 값은 원본 저장소의 Actions에서 올린다. 권한이 있는 사람에게만 보인다.
@@ -210,7 +207,7 @@ function detail(app, f, r, c, basis) {
   head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
     h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
   const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
-  return box([head, hourly(history, app.extras.panel?.stale_days)], list.length > 0 && compareSites(list),
+  return box([head, priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name))], list.length > 0 && compareSites(list),
     h("div", { className: "searches" }, search, searches, addPrice(app)));
 }
 
@@ -266,34 +263,67 @@ function compareSites(list) {
 }
 
 // 지금 싼 항공편 5개를 확인한 시각(시간 단위)마다 점으로 찍고 선으로 잇는다. 한 번만 본 것은 점 하나.
-function hourly(history, staleDays, heading, width) {
-  const { hours, lines } = topLines(history, { staleDays, hours: width });
-  if (!lines.length) return null;
-  const W = Math.max(300, Math.min(($("main").clientWidth || 390) - 40, 480)), H = 240, L = 46, R = 22, T = 12, B = 40;
-  const prices = lines.flatMap((l) => hours.map((h) => l.points.get(h)).filter(Boolean));
+// 지난 기록은 같은 시간축의 앞쪽에 음영과 점선으로 붙인다. 여행 날짜가 달라 지금 선과 잇지 않고, 직접 조회와 자동 감시도 섞지 않는다.
+function priceGraph(app, history, past) {
+  const staleDays = app.extras.panel?.stale_days;
+  const mode = past ? (past[app.ui.past] || app.ui.past === "off" ? app.ui.past ?? "direct" : "direct") : "off";
+  const now = topLines(history, { staleDays });
+  const old = mode === "off" ? { hours: [], lines: [] } : topLines(past[mode], { staleDays, hours: 500 });
+  const hours = [...new Set([...old.hours, ...now.hours])].sort();
+  const toggle = past && segments("지난 기록", [["direct", "지난 직접 조회"], ["watch", "지난 자동 감시"], ["off", "숨김"]], mode,
+    (v) => { app.ui.past = v; app.render(); });
+  if (!hours.length) return toggle && h("div", { className: "trend hourly" }, toggle);
+  // 같은 판매처는 같은 색. 지난 기록에만 있는 판매처는 남는 색을 쓴다.
+  const colors = new Map(now.lines.map((l, k) => [l.seller, k]));
+  let next = 5;
+  for (const l of old.lines) if (!colors.has(l.seller)) colors.set(l.seller, next++);
+
+  const W = Math.max(300, Math.min(($("main").clientWidth || 390) - 40, 480)), H = 260, L = 46, R = 22, T = 18, B = 34;
+  const all = [...old.lines, ...now.lines];
+  const prices = all.flatMap((l) => hours.map((at) => l.points.get(at)).filter(Boolean));
   const lo = Math.floor(Math.min(...prices) / 10000) * 10000, hi = Math.max(Math.ceil(Math.max(...prices) / 10000) * 10000, lo + 20000);
-  const x = (i) => (hours.length === 1 ? (L + W - R) / 2 : L + 14 + (i / (hours.length - 1)) * (W - L - R - 28));
+  // 가로축은 실제 시간에 비례한다. 기록이 없는 기간은 빈 채로 남는다.
+  const time = (at) => Date.parse(`${at.slice(0, 10)}T${at.slice(11, 13) || "00"}:00:00+09:00`);
+  const t0 = time(hours[0]), t1 = time(hours.at(-1));
+  const x = (t) => (t1 === t0 ? (L + W - R) / 2 : L + 10 + ((t - t0) / (t1 - t0)) * (W - L - R - 20));
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const label = (tx, ty, anchor, text) => { const e = s("text", { x: tx, y: ty, "text-anchor": anchor }); e.textContent = text; return e; };
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `싼 항공편 ${lines.length}개의 시간별 가격` });
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `싼 항공편의 시간별 가격${old.lines.length ? `. 음영은 ${past.label} 지난 기록` : ""}` });
+  if (old.hours.length) {
+    const from = x(time(old.hours[0])) - 6, to = x(time(old.hours.at(-1))) + 6;
+    svg.append(s("rect", { x: from, y: T - 8, width: to - from, height: H - T - B + 16, class: "old-area" }), label(from + 4, T - 10, "start", "지난 기록"));
+  }
   for (let i = 0; i <= 4; i++) {
     const v = lo + ((hi - lo) * i) / 4;
     svg.append(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }), label(L - 6, y(v) + 4, "end", manwon(v)));
   }
-  const step = Math.ceil(hours.length / Math.floor((W - L - R) / 52));
-  hours.forEach((h, i) => (hours.length - 1 - i) % step === 0 && svg.append(label(x(i), H - 22, "middle", `${Number(h.slice(5, 7))}/${Number(h.slice(8, 10))}`), label(x(i), H - 8, "middle", `${Number(h.slice(11, 13))}시`)));
-  [...lines].reverse().forEach((l) => {
-    const k = lines.indexOf(l);
-    const points = hours.map((h, i) => (l.points.has(h) ? [x(i), y(l.points.get(h)), h, l.points.get(h)] : null)).filter(Boolean);
-    if (points.length > 1) svg.append(s("polyline", { points: points.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "), class: `series n${k}` }));
-    for (const [cx, cy, h, price] of points) {
-      const tip = s("title", {}); tip.textContent = `${l.seller} ${won(price)} (${h.slice(5)}시 확인)`;
-      const dot = s("circle", { cx, cy, r: hours.length > 20 ? 2.5 : 4.5, class: `mark n${k}` }); dot.append(tip); svg.append(dot);
+  // 날짜 눈금. 겹치지 않게 일부만 쓴다.
+  if (t1 - t0 < 36 * 36e5) {
+    const step = Math.ceil(hours.length / 5);
+    hours.forEach((at, i) => (hours.length - 1 - i) % step === 0 && svg.append(label(x(time(at)), H - 10, "middle", `${Number(at.slice(8, 10))}일 ${Number(at.slice(11, 13))}시`)));
+  } else {
+    const days = [];
+    for (let t = time(`${hours[0].slice(0, 10)} 00`) + 864e5; t <= t1; t += 864e5) days.push(t);
+    const step = Math.ceil(days.length / Math.floor((W - L - R) / 44));
+    days.forEach((t, i) => (days.length - 1 - i) % step === 0 && svg.append(label(x(t), H - 10, "middle", new Date(t + 9 * 36e5).toISOString().slice(5, 10).replace("-", "/"))));
+  }
+  const draw = (lines, past) => [...lines].reverse().forEach((l) => {
+    const k = colors.get(l.seller);
+    const points = hours.filter((at) => l.points.has(at)).map((at) => [x(time(at)), y(l.points.get(at)), at, l.points.get(at)]);
+    if (points.length > 1) svg.append(s("polyline", { points: points.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "), class: `series n${k}${past ? " old" : ""}` }));
+    for (const [cx, cy, at, price] of points) {
+      const tip = s("title", {}); tip.textContent = `${past ? "지난 기록 " : ""}${l.seller} ${won(price)} (${at.slice(5)}시 확인)`;
+      const dot = s("circle", { cx, cy, r: past || points.length > 20 ? 2.5 : 4.5, class: `mark n${k}` }); dot.append(tip); svg.append(dot);
     }
   });
-  return h("div", { className: "trend hourly" }, h("h3", {}, heading ?? `싼 항공편 ${lines.length}개, 시간별 가격`), svg,
-    h("ol", { className: "keys" }, lines.map((l, k) => h("li", {}, h("i", { className: `n${k}` }),
-      h("span", { className: "flight" }, brand(l.seller), brand(l.airline), l.time), h("b", {}, won(l.price))))),
+  draw(old.lines, true);
+  draw(now.lines, false);
+  const keys = (lines) => h("ol", { className: "keys" }, lines.map((l) => h("li", {}, h("i", { className: `n${colors.get(l.seller)}` }),
+    h("span", { className: "flight" }, brand(l.seller), brand(l.airline), l.time), h("b", {}, won(l.price)))));
+  return h("div", { className: "trend hourly" }, h("h3", {}, `싼 항공편 ${now.lines.length}개, 시간별 가격`), toggle, svg,
+    keys(now.lines),
+    old.lines.length > 0 && [h("p", { className: "group" }, `음영·점선: 지난 안 ${past.label}. 지금 날짜와 바로 비교하지 마세요`), keys(old.lines),
+      h("p", { className: "muted" }, mode === "watch" ? "자동 감시는 달러 표시를 환산한 값이에요. 일부는 카드 할인가" : "일부 값은 카드 할인 적용가예요")],
     h("p", { className: "muted" }, "가로축은 확인한 시각. 점 하나는 한 번만 본 값"));
 }
 
