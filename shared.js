@@ -31,11 +31,12 @@ export function facts(app) {
 export const STATES = { buy: "기준 이하", wait: "기준 초과", old: "다시 확인", none: "자료 없음" };
 
 // 목표 가격과 비교한 결과를 지금 고민하는 두 일정별로 보여 준다.
-export function signals(app, f) {
+// 고른 박수의 일정 정보만 보인다.
+export function signals(app, f, nights) {
   const { trip, extras, ui } = app, now = today();
   const due = trip.decisions.find((d) => !d.done && d.text.includes("항공권") && isDate(d.due))?.due;
   return (trip.targets ?? []).map((target) => {
-    const found = tripSignals(target, { fares: extras.fares ?? [], panel: extras.panel, window: extras.config?.window, now });
+    const found = tripSignals(target, { fares: extras.fares ?? [], panel: extras.panel, window: extras.config?.window, now }).filter((x) => x.kind.nights === nights);
     if (!found.length) return null;
     const open = (x) => {
       Object.assign(ui, { basis: x.best.basis, route: x.best.route, nights: x.kind.nights, date: x.best.depart });
@@ -66,7 +67,7 @@ export function signals(app, f) {
           where(x), x.best.deal && h("p", { className: "muted" }, `${x.best.deal}에도 살 수 있어요(해당 결제 수단만).`),
           h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
           : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))),
-      (extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips)).map((t) => priceFlow(t, now)));
+      (extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips)).filter((t) => daysBetween(t.depart, t.return) === nights).map((t) => priceFlow(t, now)));
   });
 }
 
@@ -79,16 +80,18 @@ export const mapButtons = (item, places) => mapLinks(item, places).map(([text, u
 export const bar = (n, all) => h("span", { className: "bar", "aria-hidden": "true" }, h("i", { css: { width: `${all ? (n / all) * 100 : 0}%` } }));
 
 
-export function ways(app, f) {
+// trip 을 주면 그 날짜의 항공권으로, 없으면 지금 계획의 날짜로 견준다.
+export function ways(app, f, trip) {
+  const dates = trip ? { start: trip.depart, end: trip.return } : planDates(f.plan);
   const list = (app.extras.options?.options ?? []).map((o) => {
-    const fare = f.fareFor(f.plan, o.route);
+    const fare = trip ? f.fares[o.route]?.[`${trip.depart}~${trip.return}`] : f.fareFor(f.plan, o.route);
     const move = o.transport.reduce((sum, [, y]) => sum + y, 0);
     return fare && f.rate ? { name: o.name, door: o.door, fare: fare.price, move: move * f.rate / 100, sum: fare.price + move * f.rate / 100 } : null;
   }).filter(Boolean);
   if (!list.length) return h("section", {}, title("1인 총비용 비교"), h("p", { className: "blank" }, app.extrasReady ? "이 날짜로 비교할 가격이 아직 없어요." : "불러오는 중이에요."));
   const max = Math.max(...list.map((x) => x.sum));
   return h("section", {}, title("1인 총비용 비교", link("#/docs/docs%2F총비용_비교.md", "계산 보기")),
-    h("p", { className: "muted" }, `항공권 + 현지 이동비. ${dateLabel(planDates(f.plan).start)}~${dateLabel(planDates(f.plan).end)} 일정 기준`),
+    h("p", { className: "muted" }, `항공권 + 현지 이동비. ${dateLabel(dates.start)}~${dateLabel(dates.end)} 일정 기준`),
     h("ul", { className: "ways" }, list.map((x) => h("li", {},
       h("div", {}, h("strong", {}, x.name), h("b", {}, `${manwon(x.sum)} 원`)),
       h("span", { className: "stack", "aria-hidden": "true" },

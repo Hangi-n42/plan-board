@@ -107,12 +107,13 @@ function price(app, root, arg) {
   const set = (change) => { Object.assign(ui, change); app.render(); };
 
   // 넓은 화면에서는 총비용 비교가 왼쪽 두 열의 아래를 채운다.
-  const after = () => h("div", { className: "ways-box" }, ways(app, f));
+  const after = () => h("div", { className: "ways-box" }, ways(app, f, sel));
 
-  root.replaceChildren(h("div", { className: "page wide" }, head("flight"), signals(app, f),
+  root.replaceChildren(h("div", { className: "page wide" }, head("flight"),
     h("div", { className: "controls" },
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
-      segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v }))),
+      segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v, date: "" }))),
+    signals(app, f, nights),
     !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "board" },
       h("div", { className: "stack-col" },
       h("section", {}, title("출발일별 1인 왕복 가격"),
