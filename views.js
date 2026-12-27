@@ -122,6 +122,7 @@ function price(app, root, arg) {
         h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
         h("p", { className: "muted" }, basis === "time" ? "판매처마다 본 값. 출발 시각은 오른쪽에서 확인" : "시간대와 상관없이 가장 최근에 본 값")),
       detail(app, f, r, sel, basis)),
+    pastPlans(app, w),
     h("div", { className: "ways-box" }, ways(app, f))));
 }
 
@@ -143,6 +144,17 @@ function otherSearches(route, c) {
     ["스카이스캐너", `https://www.skyscanner.co.kr/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${d(c.depart).slice(2)}/${d(c.return).slice(2)}/?adultsv2=1&preferdirects=true`],
     ["카약", `https://www.kayak.co.kr/flights/${from}-${to}/${c.depart}/${c.return}?fs=stops=0`],
   ];
+}
+
+// 지금 후보가 아닌 박수의 날짜에 남아 있는 가격 기록.
+function pastPlans(app, w) {
+  const old = (app.extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips)
+    .filter((t) => !w.nights.includes(daysBetween(t.depart, t.return)) && t.history?.length > 1).map((t) => [r.name, t]));
+  if (!old.length) return null;
+  return h("section", { className: "past" }, old.map(([name, t]) => {
+    const n = daysBetween(t.depart, t.return);
+    return hourly(t.history, app.extras.panel?.stale_days, `지난 안 기록: ${name} ${dateLabel(t.depart)}~${dateLabel(t.return)} (${n}박 ${n + 1}일)`);
+  }), h("p", { className: "muted" }, "지금 후보인 날짜가 아닙니다. 메모에서 옮긴 값은 1인 기준이 확정되지 않았어요."));
 }
 
 // 직접 본 값은 원본 저장소의 Actions에서 올린다. 권한이 있는 사람에게만 보인다.
@@ -248,7 +260,7 @@ function compareSites(list) {
 }
 
 // 지금 싼 항공편 5개를 확인한 시각(시간 단위)마다 점으로 찍고 선으로 잇는다. 한 번만 본 것은 점 하나.
-function hourly(history, staleDays) {
+function hourly(history, staleDays, heading) {
   const { hours, lines } = topLines(history, { staleDays });
   if (!lines.length) return null;
   const W = Math.max(300, Math.min(($("main").clientWidth || 390) - 40, 480)), H = 240, L = 46, R = 22, T = 12, B = 40;
@@ -273,7 +285,7 @@ function hourly(history, staleDays) {
       const dot = s("circle", { cx, cy, r: 4.5, class: `mark n${k}` }); dot.append(tip); svg.append(dot);
     }
   });
-  return h("div", { className: "trend hourly" }, h("h3", {}, `싼 항공편 ${lines.length}개, 시간별 가격`), svg,
+  return h("div", { className: "trend hourly" }, h("h3", {}, heading ?? `싼 항공편 ${lines.length}개, 시간별 가격`), svg,
     h("ol", { className: "keys" }, lines.map((l, k) => h("li", {}, h("i", { className: `n${k}` }),
       h("span", { className: "flight" }, brand(l.seller), brand(l.airline), l.time), h("b", {}, won(l.price))))),
     h("p", { className: "muted" }, "가로축은 확인한 시각. 점 하나는 한 번만 본 값"));
