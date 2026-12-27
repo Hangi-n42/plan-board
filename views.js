@@ -262,7 +262,8 @@ function hourly(history, staleDays) {
     const v = lo + ((hi - lo) * i) / 4;
     svg.append(s("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "grid" }), label(L - 6, y(v) + 4, "end", manwon(v)));
   }
-  hours.forEach((h, i) => svg.append(label(x(i), H - 22, "middle", `${Number(h.slice(5, 7))}/${Number(h.slice(8, 10))}`), label(x(i), H - 8, "middle", `${Number(h.slice(11, 13))}시`)));
+  const step = Math.ceil(hours.length / Math.floor((W - L - R) / 52));
+  hours.forEach((h, i) => (hours.length - 1 - i) % step === 0 && svg.append(label(x(i), H - 22, "middle", `${Number(h.slice(5, 7))}/${Number(h.slice(8, 10))}`), label(x(i), H - 8, "middle", `${Number(h.slice(11, 13))}시`)));
   [...lines].reverse().forEach((l) => {
     const k = lines.indexOf(l);
     const points = hours.map((h, i) => (l.points.has(h) ? [x(i), y(l.points.get(h)), h, l.points.get(h)] : null)).filter(Boolean);

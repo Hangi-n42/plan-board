@@ -335,7 +335,7 @@ export function byFreshness(list) {
 }
 
 // 지금 가장 싼 항공편 5개의 시간별 가격. 한 줄은 '판매처 + 항공사'이고, 최근 확인이 오래된 것은 뺀다.
-export function topLines(history, { limit = 5, staleDays = 3, hours: width = 6 } = {}) {
+export function topLines(history, { limit = 5, staleDays = 3, hours: width = 48 } = {}) {
   const lines = new Map();
   for (const [at, seller, out, price] of [...(history ?? [])].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const { airline, time } = flightInfo(out), id = `${seller}|${airline}`, hour = at.slice(0, 13);

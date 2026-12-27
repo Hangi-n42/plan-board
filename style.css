@@ -602,3 +602,4 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .button > i { display: inline-grid; place-items: center; font-style: normal; font-size: 10px; font-weight: 700; border: 1px solid currentColor; border-radius: 3px; }
 .departures small .brand, .compare .dots small .brand { font-size: inherit; font-weight: 600; }
 .departures small .brand, .dots small .brand i { line-height: 1; }
+.keys b { white-space: nowrap; }
