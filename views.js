@@ -266,7 +266,7 @@ function compareSites(list) {
 // 지난 기록은 같은 시간축의 앞쪽에 음영과 점선으로 붙인다. 여행 날짜가 달라 지금 선과 잇지 않고, 직접 조회와 자동 감시도 섞지 않는다.
 function priceGraph(app, history, past) {
   const staleDays = app.extras.panel?.stale_days;
-  const mode = past ? (past[app.ui.past] || app.ui.past === "off" ? app.ui.past ?? "direct" : "direct") : "off";
+  const mode = past && past[app.ui.past]?.length ? app.ui.past : "off"; // 지난 기록은 고르기 전에는 숨긴다.
   const now = topLines(history, { staleDays });
   const old = mode === "off" ? { hours: [], lines: [] } : topLines(past[mode], { staleDays, hours: 500 });
   const hours = [...new Set([...old.hours, ...now.hours])].sort();
