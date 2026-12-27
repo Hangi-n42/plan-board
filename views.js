@@ -207,7 +207,7 @@ function detail(app, f, r, c, basis) {
   head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
     h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
   const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
-  return box([head, priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name))], list.length > 0 && compareSites(list),
+  return box([head, priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name))], list.length > 0 && compareSites(list, (basis === "time" ? trip : panelRoute?.trips[key])?.unverified),
     h("div", { className: "searches" }, search, searches, addPrice(app)));
 }
 
@@ -241,7 +241,7 @@ function departures(app, r, c) {
 }
 
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
-function compareSites(list) {
+function compareSites(list, unverified) {
   const [fresh, earlier] = byFreshness(list);
   const prices = list.map((x) => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
   const at = (p) => (hi === lo ? 50 : 4 + ((p - lo) / (hi - lo)) * 92);
@@ -259,6 +259,8 @@ function compareSites(list) {
   return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
     group("가장 최근 (하루 안)", fresh), group("이전에 본 값 (지금과 다를 수 있음)", earlier),
+    unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
+      h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
     h("p", { className: "legend" }, h("i", { className: "dot full" }), "수하물 포함", h("i", { className: "dot half" }), "일부", h("i", { className: "dot empty" }), "미확인·미포함"));
 }
 
