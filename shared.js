@@ -80,10 +80,10 @@ export function ways(app, f) {
     const move = o.transport.reduce((sum, [, y]) => sum + y, 0);
     return fare && f.rate ? { name: o.name, door: o.door, fare: fare.price, move: move * f.rate / 100, sum: fare.price + move * f.rate / 100 } : null;
   }).filter(Boolean);
-  if (!list.length) return h("section", {}, title("어떻게 갈까"), h("p", { className: "blank" }, app.extrasReady ? "이 날짜로 비교할 가격이 아직 없어요." : "불러오는 중이에요."));
+  if (!list.length) return h("section", {}, title("1인 총비용 비교"), h("p", { className: "blank" }, app.extrasReady ? "이 날짜로 비교할 가격이 아직 없어요." : "불러오는 중이에요."));
   const max = Math.max(...list.map((x) => x.sum));
-  return h("section", {}, title("어떻게 갈까", link("#/docs/docs%2F총비용_비교.md", "계산 보기")),
-    h("p", { className: "muted" }, `1인 항공권과 현지 이동비를 더한 값. ${dateLabel(planDates(f.plan).start)}~${dateLabel(planDates(f.plan).end)} 일정 기준`),
+  return h("section", {}, title("1인 총비용 비교", link("#/docs/docs%2F총비용_비교.md", "계산 보기")),
+    h("p", { className: "muted" }, `항공권 + 현지 이동비. ${dateLabel(planDates(f.plan).start)}~${dateLabel(planDates(f.plan).end)} 일정 기준`),
     h("ul", { className: "ways" }, list.map((x) => h("li", {},
       h("div", {}, h("strong", {}, x.name), h("b", {}, `${manwon(x.sum)} 원`)),
       h("span", { className: "stack", "aria-hidden": "true" },

@@ -672,11 +672,11 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .signals .where { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 13px; }
 .signals li button strong, .signals li button span { white-space: nowrap; }
 .signals li button { flex-wrap: wrap; }
-.cell small { font-size: 10px; font-weight: 700; }
+.cell small, .cell.none small { font-size: 11px; font-weight: 700; }
 .compare .dots em { grid-column: 1 / -1; font-style: normal; font-size: 12px; font-weight: 700; }
-.compare details { margin-top: 12px; } .compare summary { cursor: pointer; font-size: 13px; font-weight: 700; min-height: 32px; }
+.compare details { margin-top: 12px; } .compare summary { cursor: pointer; font-size: 13px; font-weight: 700; min-height: 44px; display: list-item; line-height: 44px; }
 .board .compare details .dots { grid-template-columns: minmax(0, 1fr); }
 .signals li button { position: relative; padding-right: 28px; }
 .signals li button .icon { position: absolute; right: 0; top: 50%; translate: 0 -50%; margin: 0; }
 .cell strong { white-space: nowrap; }
-@media (max-width: 520px) { .cell strong { font-size: 11px; letter-spacing: -.04em; } .cell small { font-size: 8px; white-space: nowrap; letter-spacing: -.04em; } }
+@media (max-width: 520px) { .cell strong { font-size: 11px; letter-spacing: -.04em; } .cell small { font-size: 11px; white-space: nowrap; letter-spacing: -.04em; } }

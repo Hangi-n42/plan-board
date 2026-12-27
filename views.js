@@ -119,10 +119,10 @@ function price(app, root, arg) {
         h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
           cells.map((c) => c.price
             ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}`, onclick: () => set({ date: c.date }) },
-              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, "✓확인"), unsure(c) && h("small", {}, "시각 모름"))
+              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, "✓결제"), unsure(c) && h("small", {}, "?"))
             : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
         h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
-        h("p", { className: "muted" }, "✓확인은 결제 화면에서 본 값, 나머지는 목록가예요.")),
+        h("p", { className: "muted" }, "✓결제는 결제 화면에서 확인한 값, 나머지는 목록가예요. ?는 출발 시각을 모르는 값.")),
       sel && departures(app, r, sel)),
       detail(app, f, r, sel, basis), after()),
     (!r || !all.length) && after()));
@@ -206,7 +206,7 @@ function detail(app, f, r, c, basis) {
   const top = basis === "all" ? { seller: seen.site, out: seen.out, back: c.back ?? "", at: c.at } : bestSeller(trip);
   const leg = (label, text) => { const x = flightInfo(text); return h("div", {}, h("dt", {}, label), h("dd", {}, h("b", {}, x.time), h("span", {}, brand(x.airline)))); };
   head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
-    h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
+    h("div", {}, h("dt", {}, "확인한 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
   const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
   return box([head, priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name))], list.length > 0 && compareSites(list, (basis === "time" ? trip : panelRoute?.trips[key])?.unverified),
     h("div", { className: "searches" }, search, searches, addPrice(app)));
@@ -258,7 +258,7 @@ function compareSites(list, unverified) {
       h("small", {}, brand(f.airline), ` ${f.time} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} · 수하물 ${x.baggage}`));
   };
   const group = (name, rows) => rows.length > 0 && [h("p", { className: "group" }, name), h("ul", { className: "dots" }, rows.map(row))];
-  return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교`),
+  return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교 (1인 왕복)`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
     group("가장 최근 (하루 안)", fresh),
     earlier.length > 0 && h("details", {}, h("summary", {}, `지난 값 ${earlier.length}곳 보기 (지금과 다를 수 있음)`), h("ul", { className: "dots" }, earlier.map(row))),
@@ -275,7 +275,7 @@ function priceGraph(app, history, past) {
   const now = topLines(history, { staleDays });
   const old = mode === "off" ? { hours: [], lines: [] } : topLines(past[mode], { staleDays, hours: 500 });
   const hours = [...new Set([...old.hours, ...now.hours])].sort();
-  const toggle = past && segments("지난 기록", [["direct", "지난 직접 조회"], ["watch", "지난 자동 감시"], ["off", "숨김"]], mode,
+  const toggle = past && segments("지난 기록", [["direct", "과거: 직접 본 값"], ["watch", "과거: 자동 기록"], ["off", "과거 숨김"]], mode,
     (v) => { app.ui.past = v; app.render(); });
   if (!hours.length) return toggle && h("div", { className: "trend hourly" }, toggle);
   // 같은 판매처는 같은 색. 지난 기록에만 있는 판매처는 남는 색을 쓴다.
@@ -325,7 +325,7 @@ function priceGraph(app, history, past) {
   draw(now.lines, false);
   const keys = (lines) => h("ol", { className: "keys" }, lines.map((l) => h("li", {}, h("i", { className: `n${colors.get(l.seller)}` }),
     h("span", { className: "flight" }, brand(l.seller), brand(l.airline), l.time), h("b", {}, won(l.price)))));
-  return h("div", { className: "trend hourly" }, h("h3", {}, `싼 항공편 ${now.lines.length}개, 시간별 가격`), toggle, svg,
+  return h("div", { className: "trend hourly" }, h("h3", {}, `싼 항공편 ${now.lines.length}개의 가격 변화 (1인)`), toggle, svg,
     keys(now.lines),
     old.lines.length > 0 && [h("p", { className: "group" }, `음영·점선: 지난 안 ${past.label}. 지금 날짜와 바로 비교하지 마세요`), keys(old.lines),
       h("p", { className: "muted" }, mode === "watch" ? "자동 감시는 달러 표시를 환산한 값이에요. 일부는 카드 할인가" : "일부 값은 카드 할인 적용가예요")],
