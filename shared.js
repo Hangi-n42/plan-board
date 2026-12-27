@@ -1,7 +1,7 @@
 // 여러 화면이 함께 쓰는 계산과 조각
 import { brand } from "./brands.js";
 import {
-  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares } from "./logic.js";
+  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares } from "./logic.js";
 import { external, h, icon, link, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -10,7 +10,7 @@ export function facts(app) {
   const { trip, extras } = app;
   const plan = trip.plans.find((p) => p.id === trip.activePlan) ?? trip.plans[0];
   const rate = num(extras.rates.at(-1)?.krw_per_100jpy);
-  const fares = faresByRoute([...extras.fares, ...panelFares(extras.panel)]);
+  const fares = withVerified(faresByRoute([...extras.fares, ...panelFares(extras.panel)]), extras.panel, today());
   const main = extras.options?.options?.[0]?.route ?? extras.config?.routes?.[0];
   const fareFor = (p, route = main) => {
     const d = planDates(p);
@@ -27,7 +27,7 @@ export function facts(app) {
   return { plan, rate, fares, main, fareFor, totalFor, lowest };
 }
 
-export const STATES = { buy: "살 만함", wait: "더 기다리기", old: "다시 확인", none: "자료 없음" };
+export const STATES = { buy: "기준 이하", wait: "기준 초과", old: "다시 확인", none: "자료 없음" };
 
 // 목표 가격과 비교한 결과를 지금 고민하는 두 일정별로 보여 준다.
 export function signals(app, f) {
@@ -43,26 +43,25 @@ export function signals(app, f) {
     const why = (x) => {
       const price = `${won(Math.abs(x.diff))} ${x.diff > 0 ? "비싸요" : "싸요"}`;
       if (x.state === "old") return "오래된 값이라 다시 확인해야 해요.";
-      if (x.state === "buy") return `기준보다 ${price}. 해당 날짜 ${x.under}개`;
       return x.diff === 0 ? "기준과 같아요." : `기준보다 ${price}.`;
     };
     const left = due && daysBetween(now, due);
-    // 본 곳, 항공사, 출발 시각, 확인한 날
-    const chips = (x) => {
+    // 항공편과 어디서 언제 본 값인지 한 줄로
+    const where = (x) => {
       const f = flightInfo(x.best.out);
-      return h("ul", { className: "chips" }, [brand(x.best.seller), brand(f.airline), `${f.time} 출발`, `${dateLabel(x.best.at.slice(0, 10))} 확인`].map((t) => h("li", {}, t)));
+      return h("p", { className: "where" }, brand(f.airline), `${f.time} 출발`, brand(x.best.seller), `${dateLabel(x.best.at.slice(0, 10))} 확인`);
     };
     return h("section", { className: "signals" },
-      title("지금 사도 될까", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
-      h("p", {}, `${target.text} ${won(num(target.amount))} 이하면 사기로 했어요.`),
+      title("지금 얼마에 살 수 있나", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
+      h("p", { className: "muted" }, `1인 왕복 가격이에요. 사기로 한 기준은 ${won(num(target.amount))} 이하.`,
+        left >= 0 && (left <= 7 ? ` 항공권을 정하기로 한 날(${dateLabel(due)})이 ${left ? `${left}일 남았어요` : "오늘이에요"}.` : ` ${dateLabel(due)}까지 정하기로 했어요.`)),
       h("ul", {}, found.map((x) => h("li", {},
-        h("div", {}, h("b", { className: `state ${x.state}` }, STATES[x.state]), h("span", {}, x.kind.name)),
+        h("div", {}, h("span", {}, x.kind.name), x.best && h("b", { className: `state ${x.state}` }, STATES[x.state])),
         x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
           h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
-          chips(x), h("p", { className: "muted" }, why(x))]
-          : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))),
-      h("p", { className: "muted" }, found.some((x) => x.state === "buy") && "결제 전에 가격·시각·수하물을 다시 확인하세요. ",
-        left >= 0 && (left <= 7 ? `항공권을 정하기로 한 날(${dateLabel(due)})이 ${left ? `${left}일 남았어요` : "오늘이에요"}.` : `항공권은 ${dateLabel(due)}까지 정하기로 했어요.`)));
+          h("p", { className: x.best.verified ? "kind-tag checked" : "kind-tag" }, x.best.verified ? `결제 화면에서 확인${x.best.baggage === "포함" ? " · 위탁수하물 포함" : ""}` : "목록가 · 결제 화면에서 확인 전"),
+          where(x), h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
+          : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))));
   });
 }
 
@@ -84,6 +83,7 @@ export function ways(app, f) {
   if (!list.length) return h("section", {}, title("어떻게 갈까"), h("p", { className: "blank" }, app.extrasReady ? "이 날짜로 비교할 가격이 아직 없어요." : "불러오는 중이에요."));
   const max = Math.max(...list.map((x) => x.sum));
   return h("section", {}, title("어떻게 갈까", link("#/docs/docs%2F총비용_비교.md", "계산 보기")),
+    h("p", { className: "muted" }, `1인 항공권과 현지 이동비를 더한 값. ${dateLabel(planDates(f.plan).start)}~${dateLabel(planDates(f.plan).end)} 일정 기준`),
     h("ul", { className: "ways" }, list.map((x) => h("li", {},
       h("div", {}, h("strong", {}, x.name), h("b", {}, `${manwon(x.sum)} 원`)),
       h("span", { className: "stack", "aria-hidden": "true" },

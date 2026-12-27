@@ -3,7 +3,7 @@ import { cardRows } from "./cards.js";
 import { checkPlan } from "./check.js";
 import { planB } from "./food.js";
 import { entriesOn, write } from "./journal.js";
-import { buySignals, byTime, cardsFor, clock, countdown, dateLabel, dayState, dayWeather, daysBetween, duration, isDate, isMove, kindOf, manwon, num, photosForDays, planDates, today } from "./logic.js";
+import { tripSignals, byTime, cardsFor, clock, countdown, dateLabel, dayState, dayWeather, daysBetween, duration, isDate, isMove, kindOf, manwon, num, photosForDays, planDates, today } from "./logic.js";
 import { budget, left } from "./money.js";
 import { bar, degrees, facts, mapButtons, STATES, wayColors, wear } from "./shared.js";
 import { external, h, icon, link, photo, title, won } from "./ui.js";
@@ -65,11 +65,13 @@ function rail(app, p) {
 
 function prices(app, f) {
   const total = f.totalFor(f.plan), target = app.trip.targets?.[0];
-  const sign = target && buySignals(target, { fares: f.fares, panel: app.extras.panel, window: app.extras.config?.window, now: today() }).find((x) => x.basis === "all");
+  // 가격 화면 맨 위와 같은 기준: 결제 화면에서 확인한 값이 있으면 그것, 없으면 목록가.
+  const found = target ? tripSignals(target, { fares: app.extras.fares ?? [], panel: app.extras.panel, window: app.extras.config?.window, now: today() }).filter((x) => x.best) : [];
+  const sign = found.filter((x) => x.best.verified).sort((a, b) => a.best.price - b.best.price)[0] ?? found.sort((a, b) => a.best.price - b.best.price)[0];
   const stays = Object.values(app.extras.hotels?.stays ?? []).filter((s) => f.plan.days.some((d) => d.date === s.checkin)).length;
   return h("section", {}, title("비용"),
     h("div", { className: "tiles" },
-      h("a", { href: "#/price" }, h("span", {}, "항공권 최저가"), h("strong", {}, sign?.best ? won(sign.best.price) : f.lowest ? won(f.lowest.price) : "-"),
+      h("a", { href: "#/price" }, h("span", {}, sign ? (sign.best.verified ? "항공권 (결제 화면 확인)" : "항공권 (목록가)") : "항공권 최저가"), h("strong", {}, sign?.best ? won(sign.best.price) : f.lowest ? won(f.lowest.price) : "-"),
         sign?.best ? h("small", {}, h("b", { className: `state ${sign.state}` }, STATES[sign.state]), ` 기준 ${manwon(num(target.amount))}`) : h("small", {}, "1인 왕복")),
       h("a", { href: "#/plan" }, h("span", {}, "1인 예상 비용"), h("strong", {}, total ? `${manwon(total.sum)} 원` : "-"), h("small", {}, total ? `항공 ${manwon(total.fare)}, 현지 ${manwon(total.local)}` : "가격 자료 없음"))),
     stays > 0 && h("p", {}, link("#/price/stay", "숙소 가격 보기")));
