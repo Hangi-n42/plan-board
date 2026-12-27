@@ -46,8 +46,11 @@ export function signals(app, f) {
       return x.diff === 0 ? "기준과 같아요." : `기준보다 ${price}.`;
     };
     const left = due && daysBetween(now, due);
-    const trendOf = (o) => (extras.panel?.routes ?? []).find((r) => r.name.endsWith(" 왕복") && o.route.includes(r.name.replace(" 왕복", "")) || r.code === o.route)
-      ?.trips[`${o.depart}~${o.return}`]?.trends?.[o.seller];
+    const tripOf = (o) => (extras.panel?.routes ?? []).find((r) => r.name.endsWith(" 왕복") && o.route.includes(r.name.replace(" 왕복", "")) || r.code === o.route)
+      ?.trips[`${o.depart}~${o.return}`];
+    const trendOf = (o) => tripOf(o)?.trends?.[o.seller];
+    // 구글이 보여 주는 그 날짜 전체의 지난 가격 범위. 판매처 기록이 아니라서 판정에는 쓰지 않는다.
+    const range = (g) => g && h("p", { className: "muted" }, `참고: 구글 ${g.days}일 흐름(이 날짜 전체 최저, 수하물 조건 모름) ${manwon(g.low)}~${manwon(g.high)}, 중간 ${manwon(g.median)}`);
     // 항공편과 어디서 언제 본 값인지 한 줄로
     const where = (x) => {
       const f = flightInfo(x.best.out);
@@ -62,7 +65,7 @@ export function signals(app, f) {
         x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
           h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
           h("p", { className: x.best.verified ? "kind-tag checked" : "kind-tag" }, x.best.verified ? `결제 화면에서 확인${x.best.baggage === "포함" ? " · 위탁수하물 포함" : ""}` : "목록가 · 결제 화면에서 확인 전"),
-          where(x), trendOf(x.best) && h("p", { className: "muted" }, `${x.best.seller} 가격 흐름: ${trendText(trendOf(x.best))}`), x.best.deal && h("p", { className: "muted" }, `${x.best.deal}에도 살 수 있어요(해당 결제 수단만).`),
+          where(x), trendOf(x.best) && h("p", { className: "muted" }, `${x.best.seller} 가격 흐름: ${trendText(trendOf(x.best))}`), range(tripOf(x.best)?.google_range), x.best.deal && h("p", { className: "muted" }, `${x.best.deal}에도 살 수 있어요(해당 결제 수단만).`),
           h("p", { className: "muted" }, why(x), x.listed && ` 목록에는 ${won(x.listed.price)}(${x.listed.seller})도 있지만 확인 전이에요.`)]
           : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))));
   });
