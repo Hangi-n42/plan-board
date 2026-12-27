@@ -538,6 +538,43 @@ export function buySignals(target, { fares, panel, window: w, now }) {
   });
 }
 
+// 지금 고민하는 두 일정. 출발 시각을 모르는 값은 오전이나 저녁으로 치지 않는다.
+export const TRIP_KINDS = [
+  { id: "am4", name: "4박 5일 오전 출발", nights: 4, fits: (out) => isMorning(out) === true },
+  { id: "eve5", name: "5박 6일 저녁 출발", nights: 5, fits: (out) => departHour(out) >= 15 },
+];
+
+export function tripSignals(target, { fares, panel, window: w, now }) {
+  const goal = num(target.amount), stale = panel?.stale_days ?? 3;
+  if (!goal) return [];
+  const inside = (o) => !w || (o.depart >= w.start && o.return <= w.end);
+  const offers = [];
+  for (const r of (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복") && target.text.includes(x.name.split(" ")[0]))) {
+    for (const t of Object.values(r.trips)) {
+      for (const x of t.sellers ?? []) offers.push({ basis: "time", route: r.code, depart: t.depart, return: t.return, price: x.price, at: x.at, seller: x.seller, out: x.out });
+    }
+  }
+  for (const route of [...new Set((fares ?? []).map((x) => x.route))].filter((x) => target.text.includes(x.split("-").at(-1)))) {
+    for (const key of [...new Set(fares.filter((x) => x.route === route).map((x) => `${x.depart}~${x.return}`))]) {
+      const [depart, ret] = key.split("~");
+      for (const x of siteOffers(fares, route, depart, ret)) offers.push({ basis: "all", route, depart, return: ret, price: x.price, at: x.at, seller: x.seller, out: x.out });
+    }
+  }
+  return TRIP_KINDS.map((kind) => {
+    // 날짜마다 가장 최근(하루 안)에 본 값 가운데 싼 것. 달력처럼, 더 새 값이 있으면 묵은 싼 값은 쓰지 않는다.
+    const byDate = new Map();
+    for (const o of offers.filter((o) => inside(o) && daysBetween(o.depart, o.return) === kind.nights && kind.fits(o.out))) {
+      const key = `${o.route.replace(/^김해-/, "")}|${o.depart}`;
+      byDate.set(key, [...(byDate.get(key) ?? []), o]);
+    }
+    const list = [...byDate.values()].map((same) => byFreshness(same)[0][0]).sort((a, b) => a.price - b.price);
+    const fresh = list.filter((o) => daysBetween(o.at.slice(0, 10), now) <= stale);
+    const best = fresh[0] ?? list[0] ?? null;
+    return { kind, best, goal, diff: best ? best.price - goal : null, under: new Set(fresh.filter((o) => o.price <= goal).map((o) => o.depart)).size,
+      state: !best ? "none" : !fresh.length ? "old" : best.price <= goal ? "buy" : "wait" };
+  });
+}
+
 // ---------- 날씨와 옷차림 ----------
 
 // 그날 들르는 곳마다 가장 최근 예보를 쓰고, 예보가 없으면 평년값을 쓴다. normal이면 예보가 아니다.

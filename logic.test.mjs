@@ -252,3 +252,13 @@ test("감시 기록은 직접 조회와 나누고, 한 번뿐인 감시 값은 �
   assert.deepEqual(got.direct.map((p) => p[3]), [1]);
   assert.deepEqual(got.watch.map((p) => [p[1], p[3]]), [["마이트립", 2], ["마이트립", 3]]);
 });
+
+test("두 일정 신호는 시각을 모르는 값을 오전·저녁으로 치지 않는다", async () => {
+  const { tripSignals } = await import("./logic.js");
+  const sell = (price, out) => ({ seller: "카약", price, at: "2030-03-01 10:00", out });
+  const panel = { routes: [{ code: "N", name: "나 왕복", trips: {
+    a: { depart: "2030-03-02", return: "2030-03-06", sellers: [{ ...sell(200000, "진에어 오전"), at: "2030-02-28 09:00" }, sell(300000, ""), sell(440000, "진에어 오전"), sell(350000, "KE 2133 17:30")] },
+    b: { depart: "2030-03-02", return: "2030-03-07", sellers: [sell(410000, "KE 2133 17:30")] } } }] };
+  const [am, eve] = tripSignals({ text: "나 왕복", amount: "420000" }, { fares: [], panel, window: { start: "2030-03-01", end: "2030-03-10" }, now: "2030-03-02" });
+  assert.deepEqual([am.best.price, am.state, eve.best.price, eve.state], [440000, "wait", 410000, "buy"]);
+});

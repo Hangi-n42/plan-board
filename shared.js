@@ -1,7 +1,7 @@
 // 여러 화면이 함께 쓰는 계산과 조각
 import { brand } from "./brands.js";
 import {
-  buySignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, seenSource, panelFares } from "./logic.js";
+  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares } from "./logic.js";
 import { external, h, icon, link, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -28,41 +28,39 @@ export function facts(app) {
 }
 
 export const STATES = { buy: "살 만함", wait: "더 기다리기", old: "다시 확인", none: "자료 없음" };
-const BASES = { all: "시간대 무관 최저", time: "판매처 비교" };
 
-// 목표 가격과 비교한 결과를 시간대별로 보여 준다.
+// 목표 가격과 비교한 결과를 지금 고민하는 두 일정별로 보여 준다.
 export function signals(app, f) {
   const { trip, extras, ui } = app, now = today();
   const due = trip.decisions.find((d) => !d.done && d.text.includes("항공권") && isDate(d.due))?.due;
   return (trip.targets ?? []).map((target) => {
-    const found = buySignals(target, { fares: f.fares, panel: extras.panel, window: extras.config?.window, now });
+    const found = tripSignals(target, { fares: extras.fares ?? [], panel: extras.panel, window: extras.config?.window, now });
     if (!found.length) return null;
     const open = (x) => {
-      Object.assign(ui, { basis: x.basis, route: x.best.route, nights: daysBetween(x.best.depart, x.best.return), date: x.best.depart });
+      Object.assign(ui, { basis: x.best.basis, route: x.best.route, nights: x.kind.nights, date: x.best.depart });
       app.go("price");
     };
     const why = (x) => {
       const price = `${won(Math.abs(x.diff))} ${x.diff > 0 ? "비싸요" : "싸요"}`;
       if (x.state === "old") return "오래된 값이라 다시 확인해야 해요.";
-      if (x.state === "buy") return `기준보다 ${price}. 해당 날짜 ${x.under.length}개`;
+      if (x.state === "buy") return `기준보다 ${price}. 해당 날짜 ${x.under}개`;
       return x.diff === 0 ? "기준과 같아요." : `기준보다 ${price}.`;
     };
     const left = due && daysBetween(now, due);
     // 본 곳, 항공사, 출발 시각, 확인한 날
     const chips = (x) => {
-      const seen = x.basis === "all" ? seenSource(x.best.source) : { site: x.best.source, out: x.best.out };
-      const f = flightInfo(seen.out);
-      return h("ul", { className: "chips" }, [brand(seen.site), brand(f.airline), `${f.time} 출발`, `${dateLabel(x.best.at)} 확인`].map((t) => h("li", {}, t)));
+      const f = flightInfo(x.best.out);
+      return h("ul", { className: "chips" }, [brand(x.best.seller), brand(f.airline), `${f.time} 출발`, `${dateLabel(x.best.at.slice(0, 10))} 확인`].map((t) => h("li", {}, t)));
     };
     return h("section", { className: "signals" },
       title("지금 사도 될까", app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기")),
       h("p", {}, `${target.text} ${won(num(target.amount))} 이하면 사기로 했어요.`),
       h("ul", {}, found.map((x) => h("li", {},
-        h("div", {}, h("b", { className: `state ${x.state}` }, STATES[x.state]), h("span", {}, BASES[x.basis])),
+        h("div", {}, h("b", { className: `state ${x.state}` }, STATES[x.state]), h("span", {}, x.kind.name)),
         x.best ? [h("button", { onclick: () => open(x) }, h("strong", {}, won(x.best.price)),
           h("span", {}, `${dateLabel(x.best.depart)}~${dateLabel(x.best.return)}`), icon("chevron-right")),
           chips(x), h("p", { className: "muted" }, why(x))]
-          : h("p", {}, "아직 확인한 가격이 없어요.")))),
+          : h("p", {}, "출발 시각까지 확인한 가격이 아직 없어요.")))),
       h("p", { className: "muted" }, found.some((x) => x.state === "buy") && "결제 전에 가격·시각·수하물을 다시 확인하세요. ",
         left >= 0 && (left <= 7 ? `항공권을 정하기로 한 날(${dateLabel(due)})이 ${left ? `${left}일 남았어요` : "오늘이에요"}.` : `항공권은 ${dateLabel(due)}까지 정하기로 했어요.`)));
   });
