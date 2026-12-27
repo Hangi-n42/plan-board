@@ -604,3 +604,53 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .departures small .brand, .dots small .brand i { line-height: 1; }
 .keys b { white-space: nowrap; }
 .past { margin-top: 32px; max-width: 480px; }
+
+/* 상자 배치: 구역마다 테두리를 두르고, 넓은 화면에서는 여러 열로 채운다. */
+#main { background: var(--soft); }
+.page.wide { max-width: 1480px; padding-top: 20px; }
+.page.wide > * + * { margin-top: 14px; }
+.page.wide > .page-head { margin-bottom: 0; }
+.page.wide section, .page.wide .controls { margin: 0; padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+.page.wide .signals > ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; border: 0; margin-block: 10px; }
+.page.wide .signals > ul > li { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.page.wide section.departures, .page.wide section.past { margin: 0; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.stack-col { display: grid; gap: 14px; min-width: 0; }
+.detail { display: contents; }
+.detail > * + * { margin-top: 0; }
+.board .detail > section { min-width: 0; }
+.board .detail .hourly, .board .compare { margin-top: 16px; }
+.board .detail > section > .compare:first-child { margin-top: 0; }
+.board .departures .sides { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.page.wide section.past { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; max-width: none; padding: 0; border: 0; background: none; align-items: start; }
+.past > .trend { padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+.past > p { grid-column: 1 / -1; }
+.page.wide .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.page.wide .ways li { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+@media (min-width: 760px) {
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board .detail > section:last-child, .board > .past, .board > .ways-box { grid-column: 1 / -1; }
+  .board .detail > section:last-child .dots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+}
+@media (min-width: 1180px) {
+  .board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .board .detail > section:last-child { grid-column: 3; grid-row: 1 / span 3; }
+  .board > .past, .board > .ways-box { grid-column: 1 / 3; }
+  .board .detail > section:last-child .dots { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 다른 화면도 같은 상자 모양. 내용과 순서는 그대로 두고 경계와 간격만 바꾼다. */
+.page:not(.narrow):not(.wide) { max-width: 1400px; }
+.page .two { gap: 14px; margin-top: 14px; }
+.page .two > section, .page .two > div > section, .page.bands > section, .page.bands > .two > section,
+.page.plan .day, .page.plan .costs, .page .hotels > li, .page .stay {
+  padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+}
+.page .two > div { display: grid; gap: 14px; align-content: start; }
+.page .two > div > section { margin: 0; }
+.page.bands > section { margin: 14px 0 0; }
+.page.plan .day + .day, .page.plan .costs { margin-top: 14px; }
+.page .hotels { gap: 10px; }
+.page .stay + .stay { margin-top: 14px; }
+.page.plan .day > .banner, .page.plan .day > .photo { border-radius: 10px; }
+@media (min-width: 900px) { .plan .days { max-width: 1040px; } .page.plan { gap: 0 24px; } }

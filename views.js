@@ -106,13 +106,16 @@ function price(app, root, arg) {
   const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low && (!sure.length || !unsure(c))) ?? cells.find((c) => c.price);
   const set = (change) => { Object.assign(ui, change); app.render(); };
 
-  root.replaceChildren(h("div", { className: "page" }, head("flight"), signals(app, f),
+  // 넓은 화면에서는 지난 기록과 총비용 비교가 왼쪽 두 열의 아래를 채운다.
+  const after = () => [pastPlans(app, w), h("div", { className: "ways-box" }, ways(app, f))];
+
+  root.replaceChildren(h("div", { className: "page wide" }, head("flight"), signals(app, f),
     h("div", { className: "controls" },
       hasPanel && segments("시간대", [["all", "시간대 무관 최저"], ["time", "판매처 비교"]], basis, (v) => set({ basis: v, route: "", date: "" })),
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
       segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v }))),
-    sel && departures(app, r, sel, basis),
-    !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "two price" },
+    !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "board" },
+      h("div", { className: "stack-col" }, sel && departures(app, r, sel, basis),
       h("section", {}, title("출발일별 1인 왕복"),
         h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
           cells.map((c) => c.price
@@ -120,10 +123,9 @@ function price(app, root, arg) {
               h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), unsure(c) && h("small", {}, "시각?"))
             : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
         h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
-        h("p", { className: "muted" }, basis === "time" ? "판매처마다 본 값. 출발 시각은 오른쪽에서 확인" : "시간대와 상관없이 가장 최근에 본 값")),
-      detail(app, f, r, sel, basis)),
-    pastPlans(app, w),
-    h("div", { className: "ways-box" }, ways(app, f))));
+        h("p", { className: "muted" }, basis === "time" ? "판매처마다 본 값. 출발 시각은 오른쪽에서 확인" : "시간대와 상관없이 가장 최근에 본 값"))),
+      detail(app, f, r, sel, basis), after()),
+    (!r || !all.length) && after()));
 }
 
 // 구글 항공권을 같은 노선과 날짜로 연다.
@@ -170,7 +172,8 @@ function addPrice(app) {
 }
 
 function detail(app, f, r, c, basis) {
-  const box = (...children) => h("section", { className: "detail" }, children);
+  // 탑승권·시간 그래프 상자와 사이트 비교 상자로 나눈다.
+  const box = (first, ...second) => h("div", { className: "detail" }, h("section", {}, first), h("section", {}, second));
   // 고른 날짜를 탑승권 모양으로 보여 준다.
   const plain = basis === "all" ? r.name : r.name.endsWith(" 왕복") ? `김해-${r.name.replace(" 왕복", "")}` : "";
   const [from, to] = plain.split("-").map((x) => AIRPORTS[x]);
@@ -207,7 +210,7 @@ function detail(app, f, r, c, basis) {
   head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
     h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
   const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
-  return box(head, hourly(history, app.extras.panel?.stale_days), list.length > 0 && compareSites(list),
+  return box([head, hourly(history, app.extras.panel?.stale_days)], list.length > 0 && compareSites(list),
     h("div", { className: "searches" }, search, searches, addPrice(app)));
 }
 
