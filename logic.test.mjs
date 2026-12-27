@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -205,4 +205,14 @@ test("예산: 남은 날에 쓸 돈을 빼고 오늘 더 쓸 수 있는 돈을 �
 test("숙소: 이어서 자는 날을 묶는다", () => {
   const plan = { days: [["2030-01-01", "가시"], ["2030-01-02", "나시"], ["2030-01-03", "나시"], ["2030-01-04", "가시"], ["2030-01-05", ""]].map(([date, stay]) => ({ date, stay })) };
   assert.deepEqual(staysOf(plan).map((s) => `${s.place} ${s.checkin.slice(8)}-${s.checkout.slice(8)}`), ["가시 01-02", "나시 02-04", "가시 04-05"]);
+});
+
+test("출발 시간대별 최저: 모르는 시각은 빼고, 저녁 출발은 영향 표시", () => {
+  const o = (price, out, at = "2026-12-27 16:00") => ({ price, out, at, seller: "x" });
+  const r = byDeparture([o(456033, "진에어 오전"), o(357800, "KE 2133 17:30"), o(100, "진에어")]);
+  assert.equal(r.am.price, 456033);
+  assert.equal(r.pm.price, 357800);
+  assert.equal(r.diff, 98233);
+  assert.equal(r.impact, "첫날 관광 어려움");
+  assert.equal(byDeparture([o(1, "")]).am, null);
 });

@@ -262,7 +262,25 @@ export function flightInfo(text) {
   if (!t) return { airline: "항공사 미확인", time: "시각 미확인" };
   const code = /^([A-Z][A-Z0-9]|[0-9][A-Z])\s?\d{2,4}/.exec(t)?.[1];
   const time = /\d{1,2}:\d{2}/.exec(t)?.[0];
-  return { airline: code ? AIRLINES[code] ?? code : t.replace(/\s*\d{1,2}:\d{2}.*/, ""), time: time ?? "시각 미확인" };
+  const name = t.replace(/\s*(\d{1,2}:\d{2}.*|오전)/, "").trim();
+  return { airline: code ? AIRLINES[code] ?? code : name || "항공사 미확인", time: time ?? (t.includes("오전") ? "오전(시각 미확인)" : "시각 미확인") };
+}
+
+// 가는 편 출발이 오전인지 오후인지. 모르면 null.
+const departHour = (text) => (/(\d{1,2}):\d{2}/.exec(text ?? "") ? Number(/(\d{1,2}):\d{2}/.exec(text)[1]) : null);
+function isMorning(text) {
+  const hour = departHour(text);
+  return hour === null ? (text ?? "").includes("오전") || null : hour < 12;
+}
+
+// 같은 날짜의 값들을 오전 출발과 오후·저녁 출발로 나눠 각각의 최저(하루 안에 본 값 먼저)를 고른다.
+export function byDeparture(list) {
+  const pick = (morning) => {
+    const found = list.filter((x) => isMorning(x.out) === morning);
+    return found.length ? byFreshness(found)[0][0] : null;
+  };
+  const am = pick(true), pm = pick(false), hour = departHour(pm?.out);
+  return { am, pm, diff: am && pm ? am.price - pm.price : null, impact: hour === null ? "" : hour >= 15 ? "첫날 관광 어려움" : "첫날 일부만 관광" };
 }
 
 // "구글 항공권 자동 (KE 2133 17:30 출발)" -> 본 곳, 가는 편, 자동인지.

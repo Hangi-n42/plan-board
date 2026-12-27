@@ -1,5 +1,5 @@
 import {
-  bestSeller, calendar, dateLabel, daysBetween, isDate, lowHistory, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers } from "./logic.js";
+  bestSeller, calendar, dateLabel, daysBetween, isDate, lowHistory, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture } from "./logic.js";
 import { cardRows } from "./cards.js";
 import { compare } from "./compare.js";
 import { food } from "./food.js";
@@ -108,6 +108,7 @@ function price(app, root, arg) {
       hasPanel && segments("시간대", [["all", "시간대 무관 최저"], ["time", "판매처 비교"]], basis, (v) => set({ basis: v, route: "", date: "" })),
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
       segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v }))),
+    sel && departures(app, r, sel, basis),
     !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "two price" },
       h("section", {}, title("출발일별 1인 왕복"),
         h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
@@ -187,6 +188,33 @@ function detail(app, f, r, c, basis) {
     h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, h("b", {}, top.seller), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
   return box(head, list.length > 0 && compareSites(list), basis === "time" && trend(trip),
     h("div", { className: "searches" }, search, searches, addPrice(app)));
+}
+
+// 그 날짜를 본 모든 값. 판매처 비교 값과 시간대 무관 기록을 함께 본다.
+function dayOffers(app, r, c) {
+  const city = r.name.endsWith(" 왕복") ? r.name.replace(" 왕복", "") : r.name.startsWith("김해-") ? r.name.slice(3) : "";
+  const key = `${c.depart}~${c.return}`;
+  const sellers = city ? (app.extras.panel?.routes ?? []).find((x) => x.name === `${city} 왕복`)?.trips[key]?.sellers ?? [] : c.trip?.sellers ?? [];
+  return [...sellers, ...(city ? siteOffers(app.extras.fares, `김해-${city}`, c.depart, c.return) : [])];
+}
+
+// 오전 출발과 저녁 출발의 최저를 나란히.
+function departures(app, r, c) {
+  const list = dayOffers(app, r, c);
+  if (!list.length) return null;
+  const { am, pm, diff, impact } = byDeparture(list);
+  const side = (name, x, note) => {
+    if (!x) return h("div", {}, h("p", {}, name), h("b", {}, "기록 없음"));
+    const f = flightInfo(x.out);
+    return h("div", { className: diff !== null && x.price === Math.min(am.price, pm.price) ? "cheap" : "" }, h("p", {}, name), h("b", {}, won(x.price)),
+      h("small", {}, `${x.seller} · ${f.airline} ${f.time}`), h("small", {}, `${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} 확인 · 수하물 ${x.baggage}`), note && h("em", {}, note));
+  };
+  const flags = [diff > 0 && `저녁이 ${won(diff)} 싸요`, diff < 0 && `오전이 ${won(-diff)} 싸요`, "결제 직전 금액 아님",
+    !list.some((x) => x.seller.startsWith("네이버")) && "네이버 가격 없음"].filter(Boolean);
+  return h("section", { className: "departures", "aria-label": "출발 시간대별 최저가" },
+    h("h3", {}, `${dateLabel(c.depart)}~${dateLabel(c.return)} 출발 시간대 비교`),
+    h("div", { className: "sides" }, side("오전 출발", am), side("오후·저녁 출발", pm, impact)),
+    h("ul", { className: "chips" }, flags.map((t) => h("li", {}, t))));
 }
 
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
