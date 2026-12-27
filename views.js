@@ -99,8 +99,11 @@ function price(app, root, arg) {
   const nights = has(ui.nights) ? ui.nights : w.nights.find(has) ?? w.nights[0];
   const cells = r ? calendar(w, nights, r.cells) : [];
   const all = cells.filter((c) => c.price).map((c) => c.price);
-  const low = Math.min(...all);
-  const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low);
+  // 4박5일에서 출발 시각을 모르는 값은 '최저'로 치지 않고 '시각?'을 붙인다.
+  const unsure = (c) => basis === "all" && nights === 4 && !/\d{1,2}:\d{2}|오전/.test(c.source ?? "");
+  const sure = cells.filter((c) => c.price && !unsure(c)).map((c) => c.price);
+  const low = Math.min(...(sure.length ? sure : all));
+  const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low && (!sure.length || !unsure(c))) ?? cells.find((c) => c.price);
   const set = (change) => { Object.assign(ui, change); app.render(); };
 
   root.replaceChildren(h("div", { className: "page" }, head("flight"), signals(app, f),
@@ -114,7 +117,7 @@ function price(app, root, arg) {
         h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
           cells.map((c) => c.price
             ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}`, onclick: () => set({ date: c.date }) },
-              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && h("em", {}, "최저"))
+              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), unsure(c) && h("small", {}, "시각?"))
             : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
         h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
         h("p", { className: "muted" }, basis === "time" ? "판매처마다 본 값. 출발 시각은 오른쪽에서 확인" : "시간대와 상관없이 가장 최근에 본 값")),
