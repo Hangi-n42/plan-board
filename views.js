@@ -1,4 +1,4 @@
-import { bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, topLines } from "./logic.js";
+import { bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, splitWatch, topLines } from "./logic.js";
 import { brand } from "./brands.js";
 import { cardRows } from "./cards.js";
 import { compare } from "./compare.js";
@@ -151,10 +151,13 @@ function pastPlans(app, w) {
   const old = (app.extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips)
     .filter((t) => !w.nights.includes(daysBetween(t.depart, t.return)) && t.history?.length > 1).map((t) => [r.name, t]));
   if (!old.length) return null;
+  // 직접 조회와 자동 감시(달러 표시를 환산)는 같은 사이트도 값이 달라서 따로 그린다.
   return h("section", { className: "past" }, old.map(([name, t]) => {
-    const n = daysBetween(t.depart, t.return);
-    return hourly(t.history, app.extras.panel?.stale_days, `지난 안 기록: ${name} ${dateLabel(t.depart)}~${dateLabel(t.return)} (${n}박 ${n + 1}일)`);
-  }), h("p", { className: "muted" }, "지금 후보인 날짜가 아닙니다. 메모에서 옮긴 값은 1인 기준이 확정되지 않았어요."));
+    const n = daysBetween(t.depart, t.return), days = `${dateLabel(t.depart)}~${dateLabel(t.return)} (${n}박 ${n + 1}일)`;
+    const { direct, watch } = splitWatch(t.history);
+    const draw = (list, kind) => hourly(list, app.extras.panel?.stale_days, `지난 안 ${name} ${days}: ${kind}`, 200);
+    return [draw(direct, "직접 조회"), watch.length > 0 && draw(watch, "자동 감시")];
+  }), h("p", { className: "muted" }, "지금 후보인 날짜가 아닙니다. 자동 감시는 달러 표시를 환산한 값이고, 일부 값은 카드 할인 적용가예요."));
 }
 
 // 직접 본 값은 원본 저장소의 Actions에서 올린다. 권한이 있는 사람에게만 보인다.
@@ -260,8 +263,8 @@ function compareSites(list) {
 }
 
 // 지금 싼 항공편 5개를 확인한 시각(시간 단위)마다 점으로 찍고 선으로 잇는다. 한 번만 본 것은 점 하나.
-function hourly(history, staleDays, heading) {
-  const { hours, lines } = topLines(history, { staleDays });
+function hourly(history, staleDays, heading, width) {
+  const { hours, lines } = topLines(history, { staleDays, hours: width });
   if (!lines.length) return null;
   const W = Math.max(300, Math.min(($("main").clientWidth || 390) - 40, 480)), H = 240, L = 46, R = 22, T = 12, B = 40;
   const prices = lines.flatMap((l) => hours.map((h) => l.points.get(h)).filter(Boolean));
@@ -282,7 +285,7 @@ function hourly(history, staleDays, heading) {
     if (points.length > 1) svg.append(s("polyline", { points: points.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "), class: `series n${k}` }));
     for (const [cx, cy, h, price] of points) {
       const tip = s("title", {}); tip.textContent = `${l.seller} ${won(price)} (${h.slice(5)}시 확인)`;
-      const dot = s("circle", { cx, cy, r: 4.5, class: `mark n${k}` }); dot.append(tip); svg.append(dot);
+      const dot = s("circle", { cx, cy, r: hours.length > 20 ? 2.5 : 4.5, class: `mark n${k}` }); dot.append(tip); svg.append(dot);
     }
   });
   return h("div", { className: "trend hourly" }, h("h3", {}, heading ?? `싼 항공편 ${lines.length}개, 시간별 가격`), svg,
