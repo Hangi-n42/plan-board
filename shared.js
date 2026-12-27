@@ -1,6 +1,6 @@
 // 여러 화면이 함께 쓰는 계산과 조각
 import {
-  buySignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, seenSource } from "./logic.js";
+  buySignals, dateLabel, dayWeather, daysBetween, faresByRoute, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, seenSource, panelFares } from "./logic.js";
 import { external, h, icon, link, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -9,7 +9,7 @@ export function facts(app) {
   const { trip, extras } = app;
   const plan = trip.plans.find((p) => p.id === trip.activePlan) ?? trip.plans[0];
   const rate = num(extras.rates.at(-1)?.krw_per_100jpy);
-  const fares = faresByRoute(extras.fares);
+  const fares = faresByRoute([...extras.fares, ...panelFares(extras.panel)]);
   const main = extras.options?.options?.[0]?.route ?? extras.config?.routes?.[0];
   const fareFor = (p, route = main) => {
     const d = planDates(p);

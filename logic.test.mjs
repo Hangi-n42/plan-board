@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -215,4 +215,12 @@ test("출발 시간대별 최저: 모르는 시각은 빼고, 저녁 출발은 �
   assert.equal(r.diff, 98233);
   assert.equal(r.impact, "첫날 관광 어려움");
   assert.equal(byDeparture([o(1, "")]).am, null);
+});
+
+test("4박5일 저녁 출발은 빼고 5박6일은 남긴다", () => {
+  const row = (ret, price, source) => ({ checked_at: "2026-12-27", route: "김해-나고야", depart: "2027-02-22", return: ret, price_krw: price, source });
+  const fares = faresByRoute([row("2027-02-26", "357800", "a (KE 2133 17:30 출발)"), row("2027-02-26", "456033", "b (진에어 오전)"),
+    row("2027-02-26", "478300", "c (진에어 오전)"), row("2027-02-27", "410700", "d (KE 2133 17:30 출발)")])["김해-나고야"];
+  assert.equal(fares["2027-02-22~2027-02-26"].price, 456033);
+  assert.equal(fares["2027-02-22~2027-02-27"].price, 410700);
 });

@@ -202,7 +202,8 @@ function dayOffers(app, r, c) {
 function departures(app, r, c) {
   const list = dayOffers(app, r, c);
   if (!list.length) return null;
-  const { am, pm, diff, impact } = byDeparture(list);
+  const { am, pm, unknown, diff, impact } = byDeparture(list);
+  const four = daysBetween(c.depart, c.return) === 4;
   const side = (name, x, note) => {
     if (!x) return h("div", {}, h("p", {}, name), h("b", {}, "기록 없음"));
     const f = flightInfo(x.out);
@@ -213,7 +214,8 @@ function departures(app, r, c) {
     !list.some((x) => x.seller.startsWith("네이버")) && "네이버 가격 없음"].filter(Boolean);
   return h("section", { className: "departures", "aria-label": "출발 시간대별 최저가" },
     h("h3", {}, `${dateLabel(c.depart)}~${dateLabel(c.return)} 출발 시간대 비교`),
-    h("div", { className: "sides" }, side("오전 출발", am), side("오후·저녁 출발", pm, impact)),
+    h("div", { className: "sides" }, side("오전 출발", am), (pm || !four) && side(four ? "오후 출발" : "오후·저녁 출발", pm, impact),
+      four && unknown && side("출발 시각 미확인", unknown, "오전인지 확인 필요")),
     h("ul", { className: "chips" }, flags.map((t) => h("li", {}, t))));
 }
 
