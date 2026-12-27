@@ -130,16 +130,47 @@ function googleFlights(route, c) {
   return `https://www.google.com/travel/flights?hl=ko&curr=KRW${q}`;
 }
 
+// 값을 자동으로 모으지 않는 곳을 같은 노선과 날짜로 연다. 왕복 노선만.
+function otherSearches(route, c) {
+  const [from, to] = route.split("-").map((x) => AIRPORTS[x]);
+  if (!from || !to) return [];
+  const d = (s) => s.replaceAll("-", "");
+  return [
+    ["네이버 항공권", `https://flight.naver.com/flights/international/${from}-${to}-${d(c.depart)}/${to}-${from}-${d(c.return)}?adult=1&fareType=Y`],
+    ["스카이스캐너", `https://www.skyscanner.co.kr/transport/flights/${from.toLowerCase()}/${to.toLowerCase()}/${d(c.depart).slice(2)}/${d(c.return).slice(2)}/?adultsv2=1&preferdirects=true`],
+    ["카약", `https://www.kayak.co.kr/flights/${from}-${to}/${c.depart}/${c.return}?fs=stops=0`],
+  ];
+}
+
+// 직접 본 값은 원본 저장소의 Actions에서 올린다. 권한이 있는 사람에게만 보인다.
+const ADD_PRICE = "https://github.com/Hangi-n42/japan-trip-2027/actions/workflows/add-price.yml";
+function addPrice(app) {
+  if (!app.canEdit) return null;
+  const a = external(ADD_PRICE, "직접 본 값 넣기", icon("external-link"));
+  a.className = "button";
+  return a;
+}
+
 function detail(app, f, r, c, basis) {
   const box = (...children) => h("section", { className: "detail" }, children);
-  const head = [h("p", { className: "muted" }, r.name), h("h2", {}, `${dateLabel(c.depart)} 출발, ${dateLabel(c.return)} 귀국`),
-    h("p", { className: "big" }, won(c.price)), h("p", { className: "muted" }, `두 사람이면 ${won(c.price * 2)}`)];
+  // 고른 날짜를 탑승권 모양으로 보여 준다.
+  const plain = basis === "all" ? r.name : r.name.endsWith(" 왕복") ? `김해-${r.name.replace(" 왕복", "")}` : "";
+  const [from, to] = plain.split("-").map((x) => AIRPORTS[x]);
+  const head = [h("div", { className: "pass" },
+    h("div", {}, h("p", {}, r.name), from && to && h("p", { className: "leg" }, `${from} ⇄ ${to}`),
+      h("h2", {}, `${dateLabel(c.depart)} 출발, ${dateLabel(c.return)} 귀국`)),
+    h("div", { className: "stub" }, h("p", { className: "big" }, won(c.price)), h("p", {}, `1인 왕복. 두 사람이면 ${won(c.price * 2)}`)))];
   const search = external(/^https:\/\/www\.google\.com\//.test(c.trip?.google_url) ? c.trip.google_url : googleFlights(r.name, c), "구글 항공권에서 다시 보기", icon("external-link"));
   search.className = "button";
+  const searches = otherSearches(plain, c).map(([name, url]) => {
+    const a = external(url, `${name}에서 보기`, icon("external-link"));
+    a.className = "button";
+    return a;
+  });
   if (basis === "all") {
     const others = Object.entries(f.fares).filter(([name]) => name !== r.name).map(([name, x]) => [name, x[`${c.depart}~${c.return}`]]).filter(([, x]) => x);
     return box(head, h("dl", { className: "sum" }, h("div", {}, h("dt", {}, "확인한 날"), h("dd", {}, dateLabel(c.at))), h("div", {}, h("dt", {}, "본 곳"), h("dd", {}, c.source)),
-      others.map(([name, x]) => h("div", {}, h("dt", {}, `같은 날 ${name}`), h("dd", {}, won(x.price))))), search);
+      others.map(([name, x]) => h("div", {}, h("dt", {}, `같은 날 ${name}`), h("dd", {}, won(x.price))))), search, searches, addPrice(app));
   }
   const trip = c.trip, best = bestSeller(trip), max = Math.max(...trip.sellers.map((x) => x.price));
   const old = (at) => daysBetween(at.slice(0, 10), today()) > (app.extras.panel.stale_days ?? 3);
@@ -148,9 +179,9 @@ function detail(app, f, r, c, basis) {
     h("ul", { className: "sellers" }, few.map((x) => h("li", { className: `${x === best ? "best" : ""} ${old(x.at) ? "old" : ""}` },
       h("div", {}, h("span", {}, x.seller), h("b", {}, won(x.price))),
       h("span", { className: "bar", "aria-hidden": "true" }, h("i", { css: { width: `${(x.price / max) * 100}%` } })),
-      h("small", {}, `${x.kind}, 수하물 ${x.baggage}, ${dateLabel(x.at.slice(0, 10))} ${x.how}`)))),
+      h("small", {}, `${x.kind}, 수하물 ${x.baggage}, ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} ${x.how}`)))),
     list.length > few.length && h("button", { onclick: () => { app.ui.allSellers = true; app.render(); } }, `나머지 ${list.length - few.length}곳 보기`),
-    trend(trip), search);
+    trend(trip), search, searches, addPrice(app));
 }
 
 function trend(trip) {
