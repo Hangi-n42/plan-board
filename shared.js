@@ -2,7 +2,7 @@
 import { brand } from "./brands.js";
 import { priceFlow } from "./flow.js";
 import {
-  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked } from "./logic.js";
+  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked, openDates, compareDates } from "./logic.js";
 import { bagTag, external, h, icon, link, tag, timeText, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -142,8 +142,8 @@ export function freshness(app) {
   const when = (at) => at ? `${dateLabel(at.slice(0, 10))}${at.length > 10 ? ` ${at.slice(11, 16)}` : ""}` : "기록 없음";
   const rows = [
     ["열어 둔 화면", "자동", "1분마다 새 자료 확인", extras.updated, "자료 올라온 때"],
-    ["구글 항공권 가격", "주기", now <= "2027-01-23" ? `2/22~27은 하루 4번 (1:23·7:23·13:23·19:23 예약, 3~8시간 늦기도 함). 다른 날짜는 ${now <= "2027-01-03" ? "하루 1개꼴" : "1/23까지 쉼"}` : "하루 4번 (3~8시간 늦기도 함)", last.google],
-    ["판매처별 가격", "주기", now <= "2027-01-03" ? "2/22~27만, 1/3까지 하루 4번" : now <= "2027-01-23" ? "2/22~27만, 1/23까지 주 1번" : "2/22~27만, 하루 1번", last.sellers],
+    ["구글 항공권 가격", "주기", now <= "2027-01-23" ? "2/22 출발은 하루 4번 (1:23·7:23·13:23·19:23 예약, 3~8시간 늦기도 함), 2/20 출발은 하루 1번. 다른 날짜는 갱신 안 함" : "2/22 출발 하루 4번, 2/20 출발 하루 1번", last.google],
+    ["판매처별 가격", "주기", now <= "2027-01-03" ? "1/3까지 2/22 출발 하루 2번, 2/20 출발 하루 1번" : now <= "2027-01-23" ? "1/4~23은 쉼 (조회 한도)" : "2/22 출발만 하루 1번", last.sellers],
     ["결제 화면 확인", now <= "2027-01-05" ? "조건부" : "수동", now <= "2027-01-05" ? "1/5까지 매일 20:41 점검. 1인 40만 원 이하일 때만 결제 화면을 열어 봄 (확인용 PC가 켜져 있어야 함)" : "필요할 때 직접 확인", last.verified],
     ["환율", "주기", "하루 4번 받음 (기준값은 하루 한 번 바뀜)", last.rates],
     ["숙소 가격", "주기", "하루 1번", last.hotels],
@@ -154,4 +154,28 @@ export function freshness(app) {
       h("strong", {}, name), h("span", { className: `fresh-kind ${kind === "자동" ? "live" : ""}` }, kind), h("span", {}, how),
       h("small", {}, name === "날씨 예보" ? "" : `${label ?? "마지막"} ${when(at)}`)))),
     h("p", { className: "muted" }, "항공권·숙소는 실시간 시세가 아니에요. 사기 전에 판매처에서 다시 확인하세요."));
+}
+
+// 출발일 후보 두 개의 가격을 나란히. 고르면 아래 달력과 탑승권이 그 날짜가 된다.
+export function dateCompare(app, route, pick) {
+  const options = openDates(app.trip), panel = (app.extras.panel?.routes ?? []).find((r) => r.name === route);
+  if (options.length !== 2 || !panel) return null;
+  const trips = options.map((o) => panel.trips[`${o.start}~${o.end}`]);
+  const { sides, rows } = compareDates(trips, today(), app.extras.panel.stale_days ?? 3);
+  const name = (o) => `${dateLabel(o.start)} 출발`, stamp = (x) => `${Number(x.at.slice(5, 7))}/${Number(x.at.slice(8, 10))} ${x.at.slice(11, 16)}`;
+  const cheaper = [0, 1].map((i) => rows.filter((r) => r.prices[i].price < r.prices[1 - i].price).length);
+  const win = cheaper[0] === cheaper[1] ? null : cheaper[0] > cheaper[1] ? 0 : 1;
+  const gaps = win === null ? [] : rows.map((r) => r.prices[1 - win].price - r.prices[win].price).filter((d) => d > 0).sort((a, b) => a - b);
+  const price = (x, key) => x ? h("p", {}, tag(key), " ", h("b", {}, won(x.price)), h("small", {}, brand(x.seller), ` ${stamp(x)}`))
+    : h("p", { className: "muted" }, tag(key), " 최근 값 없음");
+  return h("section", { className: "date-compare" }, title("출발일 비교 (5박 6일, 1인 왕복)"),
+    h("p", { className: "lead" }, rows.length === 0 ? "같은 판매처에서 두 날짜를 모두 본 최근 값이 아직 없어요."
+      : win === null ? `같은 판매처 ${rows.length}곳에서는 우열이 갈려요.`
+      : `${name(options[win])}이 더 싸요. 같은 판매처 ${rows.length}곳 중 ${cheaper[win]}곳에서 ${won(gaps[0])}~${won(gaps.at(-1))} 차이.`),
+    h("div", { className: "sides" }, options.map((o, i) => h("button", { onclick: () => pick(o.start) },
+      h("strong", {}, `${dateLabel(o.start)}~${dateLabel(o.end)}`), price(sides[i].verified, "paid"), price(sides[i].listed, "list")))),
+    rows.length > 0 && h("table", {},
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "판매처 (목록가)"), options.map((o) => h("th", { scope: "col" }, name(o))))),
+      h("tbody", {}, rows.slice(0, 6).map((r) => h("tr", {}, h("th", { scope: "row" }, brand(r.seller)),
+        r.prices.map((x, i) => h("td", { className: x.price < r.prices[1 - i].price ? "low" : "" }, won(x.price), h("small", {}, stamp(x)))))))));
 }

@@ -701,3 +701,31 @@ export function lastChecked(panel, extras = {}) {
     hotels: extras.hotels?.checked ?? "",
   };
 }
+
+// 화면에 보일 일정안. 후보에서 뺀 안은 기록만 남기고 숨긴다.
+export const shownPlans = (trip) => (trip.plans ?? []).filter((p) => !p.hidden);
+
+// 출발일을 아직 정하지 않았으면 후보 일정 [{plan, start, end}]을 이른 순으로, 정했으면 빈 배열.
+export function openDates(trip) {
+  if (!trip.decisions?.some((d) => d.id === "dec-dates" && !d.done)) return [];
+  const list = shownPlans(trip).map((plan) => ({ plan, ...planDates(plan) })).filter((x) => x.start)
+    .sort((a, b) => (a.start < b.start ? -1 : 1));
+  return list.length > 1 ? list : [];
+}
+
+// 두 출발일의 같은 판매처 가격. 각 판매처의 값은 basis(결제 확인값 또는 목록가)가 같은 것끼리만 견준다.
+export function compareDates(trips, now, stale = 3) {
+  const fresh = (x) => daysBetween(x.at.slice(0, 10), now) <= stale;
+  const sides = trips.map((t) => {
+    const sellers = (t?.sellers ?? []).filter(fresh);
+    const cheapest = (list) => list.reduce((a, b) => (!a || b.price < a.price ? b : a), null);
+    return { sellers, verified: cheapest(sellers.filter((x) => x.verified)), listed: cheapest(sellers.filter((x) => !x.verified)) };
+  });
+  const [a, b] = sides;
+  const rows = [...new Set(a.sellers.map((x) => x.seller))].flatMap((seller) => {
+    const pick = (side) => side.sellers.find((x) => x.seller === seller && !x.verified);
+    const x = pick(a), y = pick(b);
+    return x && y ? [{ seller, prices: [x, y] }] : [];
+  }).sort((x, y) => Math.min(...x.prices.map((p) => p.price)) - Math.min(...y.prices.map((p) => p.price)));
+  return { sides, rows };
+}

@@ -1,5 +1,5 @@
 // 일정 화면
-import { backupsFor, byTime, dateLabel, dayCost, dayRoutes, duration, findPlace, isDate, isMove, kindOf, mapLinks, minutes, num, photosForDays, planCost, today } from "./logic.js";
+import { backupsFor, byTime, dateLabel, dayCost, dayRoutes, duration, findPlace, isDate, isMove, kindOf, mapLinks, minutes, num, photosForDays, planCost, shownPlans, today } from "./logic.js";
 import { checkPlan, LEVELS } from "./check.js";
 import { facts, wayColors, wear } from "./shared.js";
 import { $, external, h, icon, photo, segments, title, won, yen } from "./ui.js";
@@ -21,7 +21,7 @@ export function plan(app, root, arg) {
       h("small", {}, isDate(d.date) ? WEEK[new Date(`${d.date}T00:00:00Z`).getUTCDay()] : "일차"), h("b", {}, isDate(d.date) ? Number(d.date.slice(8)) : i + 1), h("span", {}, d.title))));
   root.replaceChildren(h("div", { className: "page plan" },
     h("div", { className: "page-head" }, h("h1", {}, "일정"),
-      trip.plans.length > 1 && segments("일정안", trip.plans.map((x) => [x.id, x.name.replace(/\s*\(.*\)$/, "")]), p.id, (id) => { ui.plan = id; app.go("plan"); app.render(); })),
+      shownPlans(trip).length > 1 && segments("일정안", shownPlans(trip).map((x) => [x.id, x.name.replace(/\s*\(.*\)$/, "")]), p.id, (id) => { ui.plan = id; app.go("plan"); app.render(); })),
     tabs,
     h("div", { className: "days" },
       !active && h("p", { className: "blank" }, "비교용으로 둔 안이에요.", app.canEdit && h("button", { onclick: () => app.confirmPlan(p) }, "이 안으로 정하기")),
@@ -70,7 +70,7 @@ function dayBlock(app, p, d, i, { photo: pic, way, issues }) {
 
 function costs(app, f, p) {
   const total = f.totalFor(p);
-  return h("section", { className: "costs" }, title("1인 예상 비용", app.trip.plans.length > 1 && h("a", { className: "more", href: "#/compare" }, "두 안 비교", icon("chevron-right"))),
+  return h("section", { className: "costs" }, title("1인 예상 비용", shownPlans(app.trip).length > 1 && h("a", { className: "more", href: "#/compare" }, "두 안 비교", icon("chevron-right"))),
     h("dl", { className: "sum" },
       h("div", {}, h("dt", {}, "항공"), h("dd", {}, total ? won(total.fare) : "자료 없음")),
       h("div", {}, h("dt", {}, `현지 ${yen(planCost(p))}`), h("dd", {}, f.rate ? won(planCost(p) * f.rate / 100) : "-")),
