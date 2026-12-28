@@ -255,28 +255,26 @@ function records(t) {
 
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
 function compareSites(list, { unverified, trends }) {
-  const newest = latestOnly(list), fresh = [...newest].sort((a, b) => a.price - b.price);
-  const earlier = list.filter((x) => !newest.includes(x)).sort((a, b) => a.price - b.price);
+  const newest = latestOnly(list), sorted = [...list].sort((a, b) => a.price - b.price);
   const prices = list.map((x) => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
   const at = (p) => (hi === lo ? 50 : 4 + ((p - lo) / (hi - lo)) * 92);
-  const best = fresh[0];
+  const best = sorted[0];
   const row = (x) => {
     const f = flightInfo(x.out);
     const bag = x.baggage === "포함" ? "full" : x.baggage === "일부 포함" ? "half" : "empty";
-    return h("li", { className: x === best ? "best" : "" },
+    return h("li", { className: [x === best && "best", !newest.includes(x) && "stale"].filter(Boolean).join(" ") },
       h("span", { className: "site" }, brand(x.seller)),
       h("span", { className: "track", "aria-hidden": "true" }, h("i", { className: `dot ${bag}`, css: { left: `${at(x.price)}%` } })),
       h("b", {}, won(x.price), change(trends?.[x.seller], x)),
       h("small", {}, brand(f.airline), " ", timeText(f.time), ` · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} `,
         bagTag(x.baggage), tag(x.verified ? "paid" : "list"), tag(/자동/.test(x.how ?? "") ? "auto" : "manual"),
-        earlier.includes(x) && h("em", { className: "old" }, /자동/.test(x.how ?? "") ? "이번 수집에 없었음" : "직접 본 값이라 자동 갱신 안 됨")),
+        !newest.includes(x) && h("em", { className: "old" }, /자동/.test(x.how ?? "") ? "이번 수집에 없었음" : "직접 본 값이라 자동 갱신 안 됨")),
       trends?.[x.seller] && records(trends[x.seller]));
   };
-  const group = (name, rows) => rows.length > 0 && [h("p", { className: "group" }, name), h("ul", { className: "dots" }, rows.map(row))];
   return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교 (1인 왕복)`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
-    group(`${fresh.length ? dateLabel(fresh[0].at.slice(0, 10)) : ""}에 새로 본 값`, fresh),
-    group("그 전에 본 값 (새로 갱신 안 됨)", earlier),
+    h("p", { className: "group" }, "싼 순서. 흐린 줄은 이번 수집 전에 본 값"),
+    h("ul", { className: "dots" }, sorted.map(row)),
     unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
       h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
     h("p", { className: "legend" }, h("i", { className: "dot full" }), tag("bagYes"), h("i", { className: "dot half" }), tag("bagHalf"), h("i", { className: "dot empty" }), tag("bagUnknown"), tag("bagNo")));
