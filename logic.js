@@ -719,14 +719,17 @@ export function compareDates(trips, now, stale = 3) {
   const sides = trips.map((t) => {
     const sellers = (t?.sellers ?? []).filter(fresh);
     const cheapest = (list) => list.reduce((a, b) => (!a || b.price < a.price ? b : a), null);
-    return { sellers, verified: cheapest(sellers.filter((x) => x.verified)), listed: cheapest(sellers.filter((x) => !x.verified)) };
+    return { sellers, verified: cheapest(sellers.filter((x) => x.verified)), listed: cheapest(latestOnly(sellers.filter((x) => !x.verified))) };
   });
   const [a, b] = sides;
-  const rows = [...new Set(a.sellers.map((x) => x.seller))].flatMap((seller) => {
+  const pairs = [...new Set(a.sellers.map((x) => x.seller))].flatMap((seller) => {
     const pick = (side) => side.sellers.find((x) => x.seller === seller && !x.verified);
     const x = pick(a), y = pick(b);
     return x && y ? [{ seller, prices: [x, y] }] : [];
-  }).sort((x, y) => Math.min(...x.prices.map((p) => p.price)) - Math.min(...y.prices.map((p) => p.price)));
+  });
+  // 두 날짜를 같은 날 본 판매처가 있으면 그것끼리만 견준다.
+  const sameDay = pairs.filter((r) => r.prices[0].at.slice(0, 10) === r.prices[1].at.slice(0, 10));
+  const rows = (sameDay.length ? sameDay : pairs).sort((x, y) => Math.min(...x.prices.map((p) => p.price)) - Math.min(...y.prices.map((p) => p.price)));
   return { sides, rows };
 }
 
@@ -737,7 +740,8 @@ export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
     const fresh = (day) => daysBetween(day.slice(0, 10), now) <= stale;
     const sellers = (t?.sellers ?? []).filter((x) => fresh(x.at));
     const cheapest = (list) => list.reduce((a, b) => (!a || b.price < a.price ? b : a), null);
-    const price = cheapest(sellers.filter((x) => x.verified)) ?? cheapest(sellers);
+    // 목록가는 가장 최근에 수집한 날의 값을 먼저 쓴다. 어제 값이 오늘 값처럼 보이지 않게.
+    const price = cheapest(sellers.filter((x) => x.verified)) ?? cheapest(latestOnly(sellers));
     const level = !price ? "none" : price.price <= buy ? "buy" : price.price <= ok ? "ok" : "watch";
     const diffs = Object.values(t?.trends ?? {}).map((v) => v.change)
       .filter((c) => c && fresh(c.to) && daysBetween(c.from, c.to) <= 7).map((c) => c.diff).sort((a, b) => a - b);
@@ -747,4 +751,19 @@ export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
     const move = diffs.length < 2 ? "unknown" : diff <= -5000 ? "down" : diff >= 5000 ? "up" : "flat";
     return { price, level, move, diff, count: diffs.length };
   });
+}
+
+// 가장 최근에 값을 본 날의 것만.
+export function latestOnly(list) {
+  const day = list.reduce((d, x) => (x.at.slice(0, 10) > d ? x.at.slice(0, 10) : d), "");
+  return list.filter((x) => x.at.startsWith(day));
+}
+
+// 어느 출발일을 권할지. 같은 판매처끼리 더 싼 곳이 많은 쪽, 비기면 지금 값이 싼 쪽. 값이 없으면 null.
+export function recommendDate(list, rows) {
+  const priced = list.map((s, i) => ({ ...s, i })).filter((s) => s.price);
+  if (!priced.length) return null;
+  const wins = [0, 1].map((i) => rows.filter((r) => r.prices[i].price < r.prices[1 - i]?.price).length);
+  const byWin = wins[0] === wins[1] ? null : priced.find((s) => s.i === (wins[0] > wins[1] ? 0 : 1));
+  return byWin ?? priced.reduce((a, b) => (b.price.price < a.price.price ? b : a));
 }

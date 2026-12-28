@@ -100,3 +100,12 @@ export function tag(key, text) {
 }
 export const tagLegend = () => h("ul", { className: "tag-legend", "aria-label": "이모티콘 뜻" },
   Object.values(TAGS).map(([mark, label]) => h("li", {}, h("span", { "aria-hidden": "true" }, mark), ` ${label}`)));
+
+// 직전에 본 값보다 오르면 빨간 ▲, 내리면 초록 ▼. 비교할 값이 없으면 아무것도 안 보인다.
+export function change(trend, row) {
+  const c = trend?.change;
+  if (!c || row.verified || !row.at.startsWith(c.to)) return null;
+  const n = Math.abs(c.diff).toLocaleString("ko-KR");
+  const [kind, text, label] = c.diff > 0 ? ["up", `▲ ${n}`, `${n}원 오름`] : c.diff < 0 ? ["down", `▼ ${n}`, `${n}원 내림`] : ["same", "– 그대로", "변동 없음"];
+  return h("span", { className: `chg ${kind}`, role: "img", "aria-label": `직전(${Number(c.from.slice(5, 7))}/${Number(c.from.slice(8, 10))})보다 ${label}` }, text);
+}
