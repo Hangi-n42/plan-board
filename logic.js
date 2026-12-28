@@ -753,8 +753,8 @@ export function compareDates(trips, now, stale = 3) {
 }
 
 // 출발일별 가격 추이 요약. 변화는 같은 판매처·같은 조건의 직전 값과만 비교한다(panel의 trends.change).
-// level: buy(바로 사기 이하) / ok(사기로 한 기준 이하) / watch(기준 초과) / none(최근 값 없음)
-export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
+// level: buy(목표 미만) / check(수하물 미확인 값만 목표 미만) / watch(목표 이상) / none(최근 값 없음)
+export function trendSummary(trips, now, { limit, stale = 3 }) {
   return trips.map((t) => {
     const fresh = (day) => daysBetween(day.slice(0, 10), now) <= stale;
     const sellers = newestBySeller(t?.sellers ?? []).filter((x) => fresh(x.at));
@@ -763,7 +763,7 @@ export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
     const price = judged(sellers);
     const any = cheapest(latestOnly(sellers));
     const lower = price && any.price < price.price ? any : null; // 수하물 확인이 안 돼 판정에서 뺀 더 싼 값
-    const level = !price ? "none" : price.price <= buy ? "buy" : price.price <= ok ? "ok" : "watch";
+    const level = !price ? "none" : price.price < limit ? "buy" : lower && lower.price < limit ? "check" : "watch";
     const diffs = Object.values(t?.trends ?? {}).map((v) => v.change)
       .filter((c) => c && fresh(c.to) && daysBetween(c.from, c.to) <= 7).map((c) => c.diff).sort((a, b) => a - b);
     const mid = diffs.length >> 1;

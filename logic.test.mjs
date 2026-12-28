@@ -283,7 +283,7 @@ test("결제 화면에서 확인한 값이 있으면 더 싼 목록가보다 먼
 test("추이 요약: 같은 판매처의 직전 값과만 비교하고, 하락·상승·그대로·자료 부족을 가른다", () => {
   const seller = (price, extra = {}) => ({ seller: "a", price, at: "2027-01-05 10:00", verified: false, ...extra });
   const change = (diff, to = "2027-01-05") => ({ change: { from: "2027-01-04", to, diff } });
-  const run = (trends, sellers = [seller(415000)]) => trendSummary([{ sellers, trends }], "2027-01-05", { buy: 400000, ok: 420000 })[0];
+  const run = (trends, sellers = [seller(415000)]) => trendSummary([{ sellers, trends }], "2027-01-05", { limit: 400000 })[0];
   assert.deepEqual([run({ a: change(-20000), b: change(-10000) }).move, run({ a: change(-20000), b: change(-10000) }).diff], ["down", -15000]);
   assert.equal(run({ a: change(9000), b: change(12000), c: change(0) }).move, "up");
   assert.equal(run({ a: change(0), b: change(1000) }).move, "flat");
@@ -291,9 +291,10 @@ test("추이 요약: 같은 판매처의 직전 값과만 비교하고, 하락·
   assert.equal(run({ a: change(-30000, "2026-12-28"), b: change(-30000, "2026-12-28") }).move, "unknown"); // 오래됨
   assert.equal(run({}, [seller(399000, { at: "2026-12-30 10:00" })]).level, "none");
   assert.equal(run({}, [seller(399000)]).level, "buy");
-  assert.equal(run({}, [seller(421000)]).level, "watch");
+  assert.equal(run({}, [seller(400000)]).level, "watch"); // 목표와 같으면 아직
+  assert.equal(run({}, [seller(421000, { baggage: "포함" }), seller(390000, { seller: "b" })]).level, "check");
   const paid = run({}, [seller(390000), seller(416000, { verified: true })]);
-  assert.deepEqual([paid.level, paid.price.price], ["ok", 416000]); // 같은 때 본 것이면 확인값
+  assert.deepEqual([paid.level, paid.price.price], ["watch", 416000]); // 같은 때 본 것이면 확인값
   const later = run({}, [seller(416000, { verified: true, at: "2027-01-04 21:00", baggage: "포함" }), seller(421500, { baggage: "포함" }), seller(410000, { seller: "b", baggage: "미확인" })]);
   assert.deepEqual([later.level, later.price.price, later.lower.price], ["watch", 421500, 410000]); // 더 새 값이 옛 확인값을 대신한다
 });

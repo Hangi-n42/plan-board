@@ -16,7 +16,7 @@ export function priceFlow(trip, today_) {
   const old = latest && (day(today_) - day(latest) > 3);
   const W = Math.max(300, Math.min((document.querySelector("main")?.clientWidth || 390) - 60, 920)), H = 250, L = 44, R = 8, T = 22, B = 26;
   const last = g.points.at(-1), t0 = day(g.points[0][0]), today = day(last[0]), t1 = today + 14;
-  const all = [g.low, g.high, g.buy, g.ok, ...(now ? [now] : [])];
+  const all = [g.low, g.high, g.buy, ...(now ? [now] : [])];
   const lo = Math.floor((Math.min(...all) - 8000) / 10000) * 10000, hi = Math.ceil((Math.max(...all) + 8000) / 10000) * 10000;
   // 지난 구간과 앞 구간. 좁은 화면에서도 앞 구간의 글자가 들어가게 3할을 준다.
   const split = L + (W - L - R) * 0.68;
@@ -30,9 +30,8 @@ export function priceFlow(trip, today_) {
     svg.append(s("rect", { x: split, y: y(top), width: W - R - split, height: Math.max(0, y(bottom) - y(top)), class: cls }),
       text((split + W - R) / 2, (y(top) + y(bottom)) / 2 + 4, label, "band-label", "middle"));
   };
-  band(hi, g.ok, "band wait", "지켜보기");
-  band(g.ok, g.buy, "band ok", "사도 됨");
-  band(g.buy, lo, "band buy", "바로 사기");
+  band(hi, g.buy, "band wait", "지켜보기");
+  band(g.buy, lo, "band buy", "목표: 사기");
   for (const [v, name] of [[g.high, "최고"], [g.median, "중간"], [g.low, "최저"]]) {
     svg.append(line(L, y(v), split, y(v), "grid"), text(L - 4, y(v) + 4, manwon(v), "", "end"), text(L + 3, y(v) - 3, name));
   }

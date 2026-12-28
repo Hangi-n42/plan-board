@@ -147,16 +147,15 @@ export function dateCompare(app, route, pick) {
         r.prices.map((x, i) => h("td", { className: x.price < r.prices[1 - i].price ? "low" : "" }, won(x.price), change(trips[i]?.trends?.[r.seller], x), h("small", {}, stamp(x)))))))));
 }
 
-// 가격 탭 맨 위. 지난 가격의 중간값(기준가)과 정해 둔 상한에 지금 값을 견줘 판정한다.
+// 가격 탭 맨 위. 지금 값이 정해 둔 목표 금액 미만인지 판정한다.
 export function recommend(app, route, pick) {
   const open = openDates(app.trip), active = app.trip.plans?.find((p) => p.id === app.trip.activePlan);
   const dates = open.length ? open : active && planDates(active) ? [planDates(active)] : [];
   const panel = (app.extras.panel?.routes ?? []).find((r) => r.name === route);
-  const target = app.trip.targets?.[0], ok = Number(target?.amount);
-  if (!panel || !dates.length || !ok) return null;
+  const target = app.trip.targets?.[0], limit = Number(target?.amount);
+  if (!panel || !dates.length || !limit) return null;
   const trips = dates.map((d) => panel.trips[`${d.start}~${d.end}`]), stale = app.extras.panel.stale_days ?? 3;
-  const buy = trips.map((t) => t?.google_range?.buy).find(Boolean) ?? ok;
-  const list = trendSummary(trips, today(), { buy, ok, stale });
+  const list = trendSummary(trips, today(), { limit, stale });
   const best = recommendDate(list, dates.length === 2 ? compareDates(trips, today(), stale).rows : []);
   const name = (i) => `${dateLabel(dates[i].start)} 출발`;
   const stamp = (x) => `${Number(x.at.slice(5, 7))}/${Number(x.at.slice(8, 10))} ${x.at.slice(11, 16)}`;
@@ -164,19 +163,20 @@ export function recommend(app, route, pick) {
   const edit = app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기");
   const HEAD = "지금 사도 될까";
   if (!best) return h("section", { className: "ai-pick" }, title(HEAD, edit), h("p", { className: "lead" }, "최근 값이 없어 지금은 판정하지 않아요."));
-  const x = best.price, f = flightInfo(x.out), range = trips[best.i]?.google_range;
-  const verdict = { buy: "사세요.", ok: "사도 돼요.", watch: "아직 아니에요." }[best.level];
-  const why = best.level === "buy" ? `기준가 ${manwon(buy)} 원 이하예요.` : best.level === "ok" ? `기준가 ${manwon(buy)} 원은 넘지만 상한 ${manwon(ok)} 원 이하예요.` : `상한 ${manwon(ok)} 원을 넘어요.`;
+  const x = best.price, f = flightInfo(x.out);
+  const verdict = { buy: "사도 돼요.", check: "수하물을 확인해 보세요.", watch: "아직 아니에요." }[best.level];
+  const goal = `${manwon(limit)} 원`;
+  const why = best.level === "buy" ? `목표 ${goal}보다 싸요.` : best.level === "check" ? `${won(best.lower.price)}(${best.lower.seller})은 목표 ${goal}보다 싼데 수하물이 미확인이에요.` : `목표 ${goal} 밑으로 내려오지 않았어요.`;
   return h("section", { className: `ai-pick ${best.level}`, "aria-label": HEAD },
     title(HEAD, edit),
-    h("p", { className: "lead" }, h("b", { className: "verdict" }, verdict), ` ${why}${x.verified || best.level === "watch" ? "" : " 결제 화면에서 먼저 확인하세요."}`),
+    h("p", { className: "lead" }, h("b", { className: "verdict" }, verdict), ` ${why}${best.level === "buy" && !x.verified ? " 결제 화면에서 먼저 확인하세요." : ""}`),
     h("button", { className: "pick", onclick: () => pick(dates[best.i].start) },
       h("span", {}, `${name(best.i)} (${dateLabel(dates[best.i].start)}~${dateLabel(dates[best.i].end)})`),
       h("strong", {}, won(x.price)),
       h("span", {}, brand(x.seller), brand(f.airline), timeText(f.time), " ", tag(x.verified ? "paid" : "list", x.verified ? "결제 확인" : "목록가"), " ", bagTag(x.baggage), ` ${stamp(x)} 확인`)),
     best.lower && h("p", { className: "muted" }, `수하물 포함이 확인된 값으로 판정해요. 더 싼 ${won(best.lower.price)}(${best.lower.seller})은 수하물 미확인이에요.`),
     x.deal && h("p", { className: "muted" }, `${x.deal}에도 살 수 있어요(해당 결제 수단만).`),
-    range && h("p", { className: "muted" }, `기준가는 최근 두 달 구글 항공권 가격의 중간값, 상한은 정해 둔 값이에요. 앞으로의 가격을 보장하지 않아요.`),
+    h("p", { className: "muted" }, `목표는 1인 ${goal} 미만이에요. 앞으로의 가격을 보장하지 않아요.`),
     h("ul", { className: "moves" }, list.map((s, i) => { const [kind, text] = moved(s);
       return h("li", {}, h("b", {}, name(i)), " ", s.price ? won(s.price.price) : "최근 값 없음", " ", h("span", { className: `chg ${kind}` }, text)); })));
 }
