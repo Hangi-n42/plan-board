@@ -38,6 +38,6 @@ export function compare(app, root, f) {
     h("p", { className: "muted" }, `${info?.not_included ?? ""} 출발일은 아직 정하지 않았어요.`),
     h("div", { className: "two" },
       h("section", {}, title("한쪽에만 있는 것"), rows.map((r) => h("div", { className: "only" }, h("h3", {}, short(r.p)),
-        r.only.length ? h("ul", { className: "dots" }, r.only.map((t) => h("li", {}, t))) : h("p", { className: "muted" }, "따로 더 가는 곳은 없어요."),
+        r.only.length ? h("ul", { className: "bullets" }, r.only.map((t) => h("li", {}, t))) : h("p", { className: "muted" }, "따로 더 가는 곳은 없어요."),
         r.closed.length > 0 && h("p", { className: "closed" }, `이날 쉬는 곳: ${r.closed.join(", ")}`)))))));
 }
