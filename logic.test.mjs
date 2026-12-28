@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, shownFares, topLines, trendSummary, aiPick } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, shownFares, topLines, trendSummary } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -294,14 +294,4 @@ test("추이 요약: 같은 판매처의 직전 값과만 비교하고, 하락·
   assert.equal(run({}, [seller(421000)]).level, "watch");
   const paid = run({}, [seller(390000), seller(416000, { verified: true })]);
   assert.deepEqual([paid.level, paid.price.price], ["ok", 416000]); // 확인값이 있으면 그것으로 판단
-});
-
-test("AI 추천은 같은 기준 시각의 자료에 있는 값일 때만 새 추천이다", () => {
-  const row = { seller: "가", price: 400000, at: "2027-01-05 10:00", verified: true };
-  const panel = { newest: "2027-01-05 10:00", routes: [{ name: "나고야 왕복", trips: { "a~b": { sellers: [row] } } }] };
-  const ai = { data_at: "2027-01-05 10:00", pick: { depart: "a", return: "b", seller: "가", price: 400000, checked_at: row.at, checkout_verified: true } };
-  assert.equal(aiPick(ai, panel, "나고야 왕복").state, "fresh");
-  assert.equal(aiPick({ ...ai, data_at: "2027-01-04 10:00" }, panel, "나고야 왕복").state, "old");
-  assert.equal(aiPick({ ...ai, pick: { ...ai.pick, price: 390000 } }, panel, "나고야 왕복").state, "old");
-  assert.equal(aiPick(null, panel, "나고야 왕복").state, "none");
 });

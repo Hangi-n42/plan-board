@@ -748,3 +748,5 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 @media (max-width: 500px) { .date-compare table { font-size: 14px; } .date-compare .chg { display: block; margin: 0; } }
 
 .compare .dots li.stale > b, .compare .dots li.stale .site { opacity: 0.65; }
+
+.ai-pick .verdict { font-size: 1.6rem; margin-right: 0.25rem; }
