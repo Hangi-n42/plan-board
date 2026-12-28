@@ -8,7 +8,7 @@ import { home, preview } from "./home.js";
 import { journal } from "./journal.js";
 import { money } from "./money.js";
 import { plan } from "./plan.js";
-import { bar, check, dateCompare, decision, facts, freshness, signals, ways } from "./shared.js";
+import { bar, check, dateCompare, decision, summary, facts, freshness, signals, ways } from "./shared.js";
 import { stay } from "./stay.js";
 import { $, external, h, icon, isApple, link, s, segments, title, won, bagTag, tag, tagLegend, timeText } from "./ui.js";
 
@@ -113,6 +113,7 @@ function price(app, root, arg) {
     h("div", { className: "controls" },
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
       w.nights.length > 1 && segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v, date: "" }))),
+    r && summary(app, `${r.name.split("-").at(-1).replace(" 왕복", "")} 왕복`),
     tagLegend(),
     r && dateCompare(app, `${r.name.split("-").at(-1).replace(" 왕복", "")} 왕복`, (date) => set({ date })),
     signals(app, f, nights),
