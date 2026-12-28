@@ -79,28 +79,25 @@ export function sheet(title, ...children) {
   if (!dialog.open) dialog.showModal();
 }
 
-// 되풀이되는 말은 이모티콘으로. 뜻은 tagLegend 와 읽어 주는 이름(aria-label)에 남긴다.
+// 종류별 표시는 작은 상자에 이모티콘과 짧은 이름을 함께 넣는다. 긴 뜻은 title 에 남긴다.
 export const TAGS = {
-  paid: ["💳", "결제 화면에서 확인"],
-  list: ["🏷️", "목록가 (결제 전 확인 안 됨)"],
-  auto: ["🤖", "자동 수집"],
-  manual: ["👀", "직접 확인"],
-  bagYes: ["🧳✅", "위탁수하물 포함"],
-  bagHalf: ["🧳½", "위탁수하물 일부 포함"],
-  bagUnknown: ["🧳❔", "수하물 미확인"],
-  bagNo: ["🧳❌", "수하물 미포함"],
-  noTime: ["🕒❔", "출발 시각 미확인"],
+  paid: ["💳", "결제 화면에서 확인", "결제 확인"],
+  list: ["🏷️", "목록가 (결제 전 확인 안 됨)", "목록가"],
+  auto: ["🤖", "자동 수집", "자동"],
+  manual: ["👀", "직접 확인", "직접"],
+  bagYes: ["🧳✅", "위탁수하물 포함", "수하물 포함"],
+  bagHalf: ["🧳½", "위탁수하물 일부 포함", "수하물 일부"],
+  bagUnknown: ["🧳❔", "수하물 미확인", "수하물 미확인"],
+  bagNo: ["🧳❌", "수하물 미포함", "수하물 없음"],
+  noTime: ["🕒❔", "출발 시각 미확인", "시각 미확인"],
 };
 export const bagTag = (baggage) => tag(baggage === "포함" ? "bagYes" : baggage === "일부 포함" ? "bagHalf" : baggage === "미포함" ? "bagNo" : "bagUnknown");
 export const timeText = (time) => !time.includes("시각 미확인") ? time : h("span", {}, time.startsWith("오전") ? "오전 " : "", tag("noTime"));
 export function tag(key, text) {
-  const [mark, label] = TAGS[key];
-  return h("span", { className: "tag", title: label },
-    h("span", { role: "img", "aria-label": label }, mark), text && h("span", { "aria-hidden": "true" }, ` ${text}`));
+  const [mark, label, short] = TAGS[key], word = text ?? short;
+  return h("span", { className: `tag tag-${key}`, title: label },
+    h("span", { className: "tag-mark", role: "img", "aria-label": label }, mark), word && h("span", { "aria-hidden": "true" }, word));
 }
-export const tagLegend = () => h("ul", { className: "tag-legend", "aria-label": "이모티콘 뜻" },
-  Object.values(TAGS).map(([mark, label]) => h("li", {}, h("span", { "aria-hidden": "true" }, mark), ` ${label}`)));
-
 // 직전에 본 값보다 오르면 빨간 ▲, 내리면 초록 ▼. 비교할 값이 없으면 아무것도 안 보인다.
 export function change(trend, row) {
   const c = trend?.change;
