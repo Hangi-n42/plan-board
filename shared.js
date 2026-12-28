@@ -2,7 +2,7 @@
 import { brand } from "./brands.js";
 import { priceFlow } from "./flow.js";
 import {
-  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked, openDates, compareDates, trendSummary, recommendDate } from "./logic.js";
+  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked, openDates, compareDates, trendSummary, recommendDate, aiPick } from "./logic.js";
 import { bagTag, external, h, icon, link, tag, timeText, title, won, change } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -108,8 +108,9 @@ export function freshness(app) {
   const when = (at) => at ? `${dateLabel(at.slice(0, 10))}${at.length > 10 ? ` ${at.slice(11, 16)}` : ""}` : "기록 없음";
   const rows = [
     ["열어 둔 화면", "자동", "1분마다 새 자료 확인", extras.updated, "자료 올라온 때"],
-    ["구글 항공권 가격", "주기", now <= "2027-01-23" ? "2/22 출발은 하루 4번 (1:23·7:23·13:23·19:23 예약, 3~8시간 늦기도 함), 2/20 출발은 하루 1번. 다른 날짜는 갱신 안 함" : "2/22 출발 하루 4번, 2/20 출발 하루 1번", last.google],
-    ["판매처별 가격", "주기", now <= "2027-01-03" ? "1/3까지 2/22 출발 하루 2번, 2/20 출발 하루 1번" : now <= "2027-01-23" ? "1/4~23은 쉼 (조회 한도)" : "2/22 출발만 하루 1번", last.sellers],
+    ["구글 항공권 가격", "주기", now <= "2027-01-05" ? "1/5까지 두 날짜 모두 하루 4번 (1:23·7:23·13:23·19:23 예약, 3~8시간 늦기도 함). 다른 날짜는 갱신 안 함" : now <= "2027-01-23" ? "1/6~23은 쉼 (조회 한도)" : "2/22 출발 하루 4번, 2/20 출발 하루 1번", last.google],
+    ["판매처별 가격", "주기", now <= "2027-01-05" ? "1/5까지 2/22 출발 하루 4번, 2/20 출발 하루 2번" : now <= "2027-01-23" ? "1/6~23은 쉼 (조회 한도)" : "2/22 출발만 하루 1번", last.sellers],
+    ["AI 추천", app.extras.ai?.by?.startsWith("gemini") ? "주기" : "수동", app.extras.ai?.by?.startsWith("gemini") ? "가격을 새로 받을 때마다" : "자동 실행을 아직 켜지 않았어요. 값이 바뀌면 추천은 내려가요", app.extras.ai?.at],
     ["결제 화면 확인", now <= "2027-01-05" ? "조건부" : "수동", now <= "2027-01-05" ? "1/5까지 매일 20:41 점검. 1인 40만 원 이하일 때만 결제 화면을 열어 봄 (확인용 PC가 켜져 있어야 함)" : "필요할 때 직접 확인", last.verified],
     ["환율", "주기", "하루 4번 받음 (기준값은 하루 한 번 바뀜)", last.rates],
     ["숙소 가격", "주기", "하루 1번", last.hotels],
@@ -146,7 +147,7 @@ export function dateCompare(app, route, pick) {
         r.prices.map((x, i) => h("td", { className: x.price < r.prices[1 - i].price ? "low" : "" }, won(x.price), change(trips[i]?.trends?.[r.seller], x), h("small", {}, stamp(x)))))))));
 }
 
-// 가격 탭 맨 위 'AI 추천'. 날짜, 판매처, 문장 모두 가격 자료에서 계산한다.
+// 가격 탭 맨 위. AI 모델이 지금 자료를 읽고 쓴 추천이 있으면 그것을, 없으면 규칙으로 계산한 추천을 보인다.
 export function recommend(app, route, pick) {
   const open = openDates(app.trip), active = app.trip.plans?.find((p) => p.id === app.trip.activePlan);
   const dates = open.length ? open : active && planDates(active) ? [planDates(active)] : [];
@@ -162,18 +163,27 @@ export function recommend(app, route, pick) {
   const moved = (s) => (s.move === "down" ? ["down", `▼ ${won(-s.diff)}`] : s.move === "up" ? ["up", `▲ ${won(s.diff)}`] : s.move === "flat" ? ["same", "– 그대로"] : ["same", "변동 기록 부족"]);
   const edit = app.canEdit && h("button", { className: "ghost", onclick: () => app.edit({ list: "targets" }, target) }, "기준 바꾸기");
   if (!best) return h("section", { className: "ai-pick" }, title("AI 추천", edit), h("p", { className: "lead" }, "최근 값이 없어 지금은 추천하지 않아요."));
+  const ai = aiPick(app.extras.ai, app.extras.panel, route);
+  const said = ai.state === "fresh" ? app.extras.ai : null;
+  if (said) { const i = dates.findIndex((d) => d.start === said.pick.depart); if (i < 0) ai.state = "old"; else Object.assign(best, { i, price: ai.row }); }
+  const use = said && ai.state === "fresh";
   const x = best.price, f = flightInfo(x.out), fell = best.move === "down" ? "값이 내렸어요. " : "";
   const verdict = best.level === "watch" ? `지켜보세요. ${manwon(ok)} 원을 넘어요.`
     : `${fell}${best.level === "buy" ? `${manwon(buy)} 원 이하, 살 때예요.` : `사도 되는 가격이에요(${manwon(ok)} 원 이하).`}${x.verified ? "" : " 결제 화면에서 먼저 확인하세요."}`;
-  return h("section", { className: `ai-pick ${best.level}`, "aria-label": "AI 추천" },
-    title("AI 추천", edit),
+  const heading = use ? "AI 추천" : "지금 추천 (자동 계산)";
+  const DO = { buy: "사도 돼요.", check: "결제 화면에서 확인하고 사세요.", wait: "지금은 기다리세요." };
+  return h("section", { className: `ai-pick ${best.level}`, "aria-label": heading },
+    title(heading, edit),
     h("button", { className: "pick", onclick: () => pick(dates[best.i].start) },
       h("span", {}, `${name(best.i)} (${dateLabel(dates[best.i].start)}~${dateLabel(dates[best.i].end)})`),
       h("strong", {}, won(x.price)),
       h("span", {}, brand(x.seller), brand(f.airline), timeText(f.time), " ", tag(x.verified ? "paid" : "list", x.verified ? "결제 확인" : "목록가"), " ", bagTag(x.baggage), ` ${stamp(x)} 확인`)),
-    h("p", { className: "lead" }, verdict),
+    h("p", { className: "lead" }, use ? DO[said.action] : verdict),
+    use && h("p", {}, said.reason),
+    use ? h("p", { className: "muted" }, `${said.by}, ${stamp(said)} 작성. 이유 글은 AI가 쓴 것이라 틀릴 수 있어요. 가격과 판매처는 수집한 자료 그대로예요.`)
+      : ai.state === "old" ? h("p", { className: "muted" }, "이전 AI 추천은 그 뒤 값이 바뀌어 내렸어요. 지금은 규칙으로 계산한 결과예요.") : h("p", { className: "muted" }, "AI 추천은 아직 없어요."),
     x.deal && h("p", { className: "muted" }, `${x.deal}에도 살 수 있어요(해당 결제 수단만).`),
     h("ul", { className: "moves" }, list.map((s, i) => { const [kind, text] = moved(s);
       return h("li", {}, h("b", {}, name(i)), " ", s.price ? won(s.price.price) : "최근 값 없음", " ", h("span", { className: `chg ${kind}` }, text)); })),
-    h("p", { className: "muted" }, `가격 자료에서 자동 계산. 화살표는 같은 판매처의 직전 값과 비교한 가운데값이에요.`));
+    h("p", { className: "muted" }, `화살표는 같은 판매처의 직전 값과 비교한 가운데값이에요.`));
 }

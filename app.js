@@ -21,7 +21,7 @@ export const app = {
   me: store.get("me"),
   trip: store.get("cache") ?? blankTrip(),
   loaded: Boolean(store.get("cache")),
-  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, restaurants: null, backups: null, compare: null, deadlines: [], hotels: null, photos: [], hero: null },
+  extras: { config: null, options: null, fares: [], rates: [], weather: [], panel: null, places: null, climate: null, phrases: null, restaurants: null, backups: null, compare: null, deadlines: [], hotels: null, ai: null, photos: [], hero: null },
   extrasReady: false,
   gh: null, // 자료를 가져오는 곳. 키가 있으면 GitHub, 없으면 PublicSite
   get canEdit() { return Boolean(this.me); },
@@ -328,7 +328,7 @@ async function loadExtras() {
   try {
     const got = await app.gh.extras();
     // 이번에 못 받은 자료는 전에 받은 것을 그대로 둔다.
-    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases", "restaurants", "backups", "compare", "deadlines", "hotels"]) if (got[k]) x[k] = got[k];
+    for (const k of ["config", "options", "fares", "rates", "weather", "panel", "places", "climate", "phrases", "restaurants", "backups", "compare", "deadlines", "hotels", "ai"]) if (got[k]) x[k] = got[k];
     if (got.photos) {
       x.photos = got.photos.photos.filter((v) => /^https:\/\/live\.staticflickr\.com\//.test(v.url));
       x.hero = x.photos.find((v) => v.id === got.photos.hero) ?? null;

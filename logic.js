@@ -767,3 +767,11 @@ export function recommendDate(list, rows) {
   const byWin = wins[0] === wins[1] ? null : priced.find((s) => s.i === (wins[0] > wins[1] ? 0 : 1));
   return byWin ?? priced.reduce((a, b) => (b.price.price < a.price.price ? b : a));
 }
+
+// AI 추천은 만든 기준 시각이 지금 자료와 같고, 고른 값이 자료에 그대로 있을 때만 새 추천으로 보인다.
+export function aiPick(ai, panel, route) {
+  if (!ai?.pick) return { state: "none" };
+  const item = (panel?.routes ?? []).find((r) => r.name === route)?.trips[`${ai.pick.depart}~${ai.pick.return}`];
+  const row = (item?.sellers ?? []).find((x) => x.seller === ai.pick.seller && x.price === ai.pick.price && x.at === ai.pick.checked_at && !!x.verified === ai.pick.checkout_verified);
+  return ai.data_at === panel?.newest && row ? { state: "fresh", row } : { state: "old" };
+}
