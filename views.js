@@ -10,7 +10,7 @@ import { money } from "./money.js";
 import { plan } from "./plan.js";
 import { bar, check, dateCompare, decision, recommend, flows, facts, freshness, ways } from "./shared.js";
 import { stay } from "./stay.js";
-import { $, external, h, icon, isApple, link, s, segments, title, won, bagTag, tag, tagLegend, timeText, change } from "./ui.js";
+import { $, external, h, icon, isApple, link, s, segments, title, won, bagTag, tag, timeText, change } from "./ui.js";
 
 // ---------- 더보기 ----------
 
@@ -127,13 +127,12 @@ function price(app, root, arg) {
       h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
         cells.map((c) => c.price
           ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}${c.verified ? " 결제 화면에서 확인" : ""}`, onclick: () => set({ date: c.date }) },
-            h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, tag("paid")), unsure(c) && h("small", {}, tag("noTime")))
+            h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, tag("paid", "")), unsure(c) && h("small", {}, tag("noTime", "")))
           : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
       h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
       sel && departures(app, r, sel)),
     fold("ways", "1인 총비용 비교 (직항과 오사카 경유)", after()),
-    fold("fresh", "언제 바뀌나 (갱신 주기)", freshness(app)),
-    fold("tags", "그림 표시 설명", tagLegend())));
+    fold("fresh", "언제 바뀌나 (갱신 주기)", freshness(app))));
 }
 
 // 구글 항공권을 같은 노선과 날짜로 연다.
@@ -222,7 +221,7 @@ function whoChecks(app, r, c, sellers) {
     h("div", { className: "fare-mine" }, h("h3", {}, "👀 브라우저로 직접 봐야 함"),
       h("ul", {},
         seen.length > 0 && h("li", {}, "자동 갱신 안 되는 값: ", seen.map((x) => `${x.seller}(${day(x)})`).join(", ")),
-        h("li", {}, "수하물 포함인지 (🧳❔ 표시)"),
+        h("li", {}, bagTag("미확인"), " 인 곳의 수하물"),
         h("li", {}, "결제 화면의 최종 금액"),
         h("li", {}, "네이버 항공권 (수집 불가)")),
       h("div", { className: "searches" }, google, links, addPrice(app))));

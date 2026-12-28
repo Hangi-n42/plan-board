@@ -715,8 +715,10 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 }
 
 /* 이모티콘 표시 */
-.tag { display: inline-block; white-space: nowrap; margin-right: 6px; }
-.tag-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 0.8125rem; color: var(--muted); }
+.tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; margin: 2px 6px 2px 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 700; line-height: 1.5; vertical-align: middle; }
+.tag-mark { font-size: 19px; line-height: 1.2; }
+.tag-bagYes, .tag-paid { background: var(--low); }
+.cell .tag { margin: 0; padding: 0; border: 0; background: none; }
 
 /* 출발일 비교 */
 .date-compare .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -773,9 +775,9 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .fare-page .fare-fold section { margin: 0; padding: 0; border: 0; }
 .fare-page .fare-fold .ways-box { max-width: none; }
 .fare-page .fare-fold .cal { max-width: 560px; }
-.fare-page .fare-fold .tag-legend { margin-bottom: 0; }
 @media (min-width: 1180px) {
   .fare-page .fare-top { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .fare-page .fare-duo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 .fare-page .fare-duo > :only-child { grid-column: 1 / -1; }
+@media (max-width: 520px) { .tag { gap: 3px; margin-right: 4px; padding: 1px 5px; font-size: 12px; } .tag-mark { font-size: 17px; } }
