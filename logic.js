@@ -257,13 +257,23 @@ export function panelFares(panel) {
       depart: t.depart, return: t.return, price_krw: String(s.price), source: `${s.seller} (${s.out ?? ""})` }))));
 }
 
+// 판매처마다 가장 나중에 본 값만 남긴다. 옛 결제 확인값이 더 새로 본 값을 이기지 않게. 같은 때면 확인값.
+export function newestBySeller(list) {
+  const out = new Map();
+  for (const x of list) {
+    const y = out.get(x.seller);
+    if (!y || x.at > y.at || (x.at === y.at && x.verified && !y.verified)) out.set(x.seller, x);
+  }
+  return [...out.values()];
+}
+
 // 결제 화면까지 열어 확인한 값. 확인한 지 stale일 안이면 그 날짜의 대표 가격으로 쓴다(목록가보다 우선).
 export function withVerified(fares, panel, now) {
   const out = Object.fromEntries(Object.entries(fares).map(([route, cells]) => [route, { ...cells }]));
   for (const r of (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복"))) {
     const route = `김해-${r.name.replace(" 왕복", "")}`;
     for (const [key, t] of Object.entries(r.trips)) {
-      const x = (t.sellers ?? []).filter((s) => s.verified && daysBetween(s.at.slice(0, 10), now) <= (panel.stale_days ?? 3)
+      const x = newestBySeller(t.sellers ?? []).filter((s) => s.verified && daysBetween(s.at.slice(0, 10), now) <= (panel.stale_days ?? 3)
         && !hiddenTrip({ depart: t.depart, return: t.return, source: s.out })).sort((a, b) => a.price - b.price)[0];
       if (x) (out[route] ??= {})[key] = { depart: t.depart, return: t.return, price: x.price, at: x.at, source: `${x.seller} (${x.out ?? ""})`, back: x.back ?? "", deal: x.deal ?? "", verified: true };
     }
@@ -738,10 +748,13 @@ export function compareDates(trips, now, stale = 3) {
 export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
   return trips.map((t) => {
     const fresh = (day) => daysBetween(day.slice(0, 10), now) <= stale;
-    const sellers = (t?.sellers ?? []).filter((x) => fresh(x.at));
+    const sellers = newestBySeller(t?.sellers ?? []).filter((x) => fresh(x.at));
     const cheapest = (list) => list.reduce((a, b) => (!a || b.price < a.price ? b : a), null);
-    // 목록가는 가장 최근에 수집한 날의 값을 먼저 쓴다. 어제 값이 오늘 값처럼 보이지 않게.
-    const price = cheapest(sellers.filter((x) => x.verified)) ?? cheapest(latestOnly(sellers));
+    // 위탁수하물이 포함된 값으로 판단한다(그런 값이 없으면 전체). 가장 최근에 본 날의 것만.
+    const bagged = sellers.filter((x) => x.baggage === "포함");
+    const price = cheapest(latestOnly(bagged.length ? bagged : sellers));
+    const any = cheapest(latestOnly(sellers));
+    const lower = price && any.price < price.price ? any : null; // 수하물 확인이 안 돼 판정에서 뺀 더 싼 값
     const level = !price ? "none" : price.price <= buy ? "buy" : price.price <= ok ? "ok" : "watch";
     const diffs = Object.values(t?.trends ?? {}).map((v) => v.change)
       .filter((c) => c && fresh(c.to) && daysBetween(c.from, c.to) <= 7).map((c) => c.diff).sort((a, b) => a - b);
@@ -749,7 +762,7 @@ export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
     const diff = !diffs.length ? null : diffs.length % 2 ? diffs[mid] : Math.round((diffs[mid - 1] + diffs[mid]) / 2);
     // 한 곳만의 변화는 그 판매처 사정일 수 있어 추이로 말하지 않는다.
     const move = diffs.length < 2 ? "unknown" : diff <= -5000 ? "down" : diff >= 5000 ? "up" : "flat";
-    return { price, level, move, diff, count: diffs.length };
+    return { price, lower, level, move, diff, count: diffs.length };
   });
 }
 
