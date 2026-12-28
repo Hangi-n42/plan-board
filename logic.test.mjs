@@ -2,7 +2,7 @@ import { staysOf } from "./stay.js";
 import { checkDay } from "./check.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, shownFares, topLines } from "./logic.js";
+import { applyChange, blankTrip, backupsFor, buySignals, byTime, calendar, cardsFor, clock, Conflict, decodeText, encodeText, dayRoutes, dayState, dayWeather, duration, FOR_OTHER, makeInvite, mapLinks, nightsByPlace, onlyIn, openOn, parseCsv, photosForDays, readInvite, settle, tally, commitLabel, diffTrips, inverse, undoState, budgetOf, spendKind, byDeparture, faresByRoute, shownFares, topLines, trendSummary } from "./logic.js";
 
 const trip = () => ({ activePlan: "a", plans: [{ id: "a", days: [{ id: "d", items: [{ id: "1", title: "점심", memo: "그대로" }, { id: "2", title: "저녁" }] }] }], decisions: [], bookings: [], packing: [], expenses: [] });
 const at = { plan: "a", day: "d" };
@@ -278,4 +278,20 @@ test("결제 화면에서 확인한 값이 있으면 더 싼 목록가보다 먼
   const eve = tripSignals({ text: "나 왕복", amount: "420000" }, { fares: [], panel, now: "2030-03-02" })[1];
   assert.deepEqual([eve.best.price, eve.listed.price], [412000, 410000]);
   assert.equal(withVerified({}, panel, "2030-03-02")["김해-나"]["2030-03-02~2030-03-07"].price, 412000);
+});
+
+test("추이 요약: 같은 판매처의 직전 값과만 비교하고, 하락·상승·그대로·자료 부족을 가른다", () => {
+  const seller = (price, extra = {}) => ({ seller: "a", price, at: "2027-01-05 10:00", verified: false, ...extra });
+  const change = (diff, to = "2027-01-05") => ({ change: { from: "2027-01-04", to, diff } });
+  const run = (trends, sellers = [seller(415000)]) => trendSummary([{ sellers, trends }], "2027-01-05", { buy: 400000, ok: 420000 })[0];
+  assert.deepEqual([run({ a: change(-20000), b: change(-10000) }).move, run({ a: change(-20000), b: change(-10000) }).diff], ["down", -15000]);
+  assert.equal(run({ a: change(9000), b: change(12000), c: change(0) }).move, "up");
+  assert.equal(run({ a: change(0), b: change(1000) }).move, "flat");
+  assert.equal(run({ a: change(-30000) }).move, "unknown"); // 한 곳뿐
+  assert.equal(run({ a: change(-30000, "2026-12-28"), b: change(-30000, "2026-12-28") }).move, "unknown"); // 오래됨
+  assert.equal(run({}, [seller(399000, { at: "2026-12-30 10:00" })]).level, "none");
+  assert.equal(run({}, [seller(399000)]).level, "buy");
+  assert.equal(run({}, [seller(421000)]).level, "watch");
+  const paid = run({}, [seller(390000), seller(416000, { verified: true })]);
+  assert.deepEqual([paid.level, paid.price.price], ["ok", 416000]); // 확인값이 있으면 그것으로 판단
 });

@@ -2,7 +2,7 @@
 import { brand } from "./brands.js";
 import { priceFlow } from "./flow.js";
 import {
-  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked, openDates, compareDates } from "./logic.js";
+  tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked, openDates, compareDates, trendSummary } from "./logic.js";
 import { bagTag, external, h, icon, link, tag, timeText, title, won } from "./ui.js";
 
 // ---------- 함께 쓰는 계산 ----------
@@ -178,4 +178,34 @@ export function dateCompare(app, route, pick) {
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "판매처 (목록가)"), options.map((o) => h("th", { scope: "col" }, name(o))))),
       h("tbody", {}, rows.slice(0, 6).map((r) => h("tr", {}, h("th", { scope: "row" }, brand(r.seller)),
         r.prices.map((x, i) => h("td", { className: x.price < r.prices[1 - i].price ? "low" : "" }, won(x.price), h("small", {}, stamp(x)))))))));
+}
+
+// 가격 탭 맨 위 두세 줄. 문장은 모두 가격 자료에서 계산한다.
+export function summary(app, route) {
+  const open = openDates(app.trip), active = app.trip.plans?.find((p) => p.id === app.trip.activePlan);
+  const dates = open.length ? open : active && planDates(active) ? [planDates(active)] : [];
+  const panel = (app.extras.panel?.routes ?? []).find((r) => r.name === route);
+  const ok = Number(app.trip.targets?.[0]?.amount);
+  if (!panel || !dates.length || !ok) return null;
+  const trips = dates.map((d) => panel.trips[`${d.start}~${d.end}`]);
+  const buy = trips.map((t) => t?.google_range?.buy).find(Boolean) ?? ok;
+  const list = trendSummary(trips, today(), { buy, ok, stale: app.extras.panel.stale_days ?? 3 });
+  const name = (i) => `${dateLabel(dates[i].start)} 출발`;
+  const change = (s) => (s.move === "down" ? `같은 판매처 ${s.count}곳에서 직전보다 ${won(-s.diff)} 내렸어요`
+    : s.move === "up" ? `같은 판매처 ${s.count}곳에서 직전보다 ${won(s.diff)} 올랐어요`
+    : s.move === "flat" ? `같은 판매처 ${s.count}곳에서 거의 그대로예요` : "변화를 말하기엔 기록이 부족해요");
+  const priced = list.map((s, i) => ({ ...s, i })).filter((s) => s.price).sort((a, b) => a.price.price - b.price.price);
+  const best = priced[0];
+  let head = "최근 값이 없어 지금은 판단하지 않아요.";
+  if (best) {
+    const who = dates.length > 1 ? name(best.i) : "지금", check = best.price.verified ? "" : " 결제 화면에서 확인한 뒤";
+    const fell = best.move === "down" ? "내려서 " : "";
+    head = best.level === "buy" ? `${who}이 ${fell}${manwon(buy)} 원 이하예요.${check || " 지금"} 사세요.`
+      : best.level === "ok" ? `${who}이 ${fell}사도 되는 가격(${manwon(ok)} 원 이하)이에요.${check ? " 사려면 결제 화면부터 확인하세요." : ""}`
+      : `지켜보세요. 가장 싼 ${who}도 ${manwon(ok)} 원을 넘어요.`;
+  }
+  return h("section", { className: "trend-summary", "aria-label": "가격 추이 요약" },
+    h("p", { className: "lead" }, head),
+    h("ul", {}, list.map((s, i) => h("li", {}, h("b", {}, name(i)), " ",
+      s.price ? `${won(s.price.price)} (${s.price.verified ? "결제 확인" : "목록가"}, ${dateLabel(s.price.at.slice(0, 10))}). ${change(s)}.` : "최근 3일 안에 본 값이 없어요."))));
 }

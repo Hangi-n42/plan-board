@@ -728,3 +728,6 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .date-compare th, .date-compare td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .date-compare td.low { font-weight: 700; }
 .date-compare td.low::before { content: "▼ "; font-size: 0.75rem; }
+
+.trend-summary .lead { margin: 0 0 6px; font-weight: 700; }
+.trend-summary ul { margin: 0; padding-left: 18px; }
