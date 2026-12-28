@@ -106,31 +106,34 @@ function price(app, root, arg) {
   const sel = cells.find((c) => c.date === ui.date && c.price) ?? cells.find((c) => c.price === low && (!sure.length || !unsure(c))) ?? cells.find((c) => c.price);
   const set = (change) => { Object.assign(ui, change); app.render(); };
 
-  // 넓은 화면에서는 총비용 비교가 왼쪽 두 열의 아래를 채운다.
   const after = () => h("div", { className: "ways-box" }, ways(app, f, sel));
+  // 자주 안 보는 것은 접어 둔다. 1분마다 다시 그려도 연 상태는 남긴다.
+  const fold = (key, label, ...kids) => h("details", { className: "fare-fold", open: Boolean(ui.open?.[key]), ontoggle: (e) => { (ui.open ??= {})[key] = e.target.open; } },
+    h("summary", {}, label), kids);
+  const city = r && `${r.name.split("-").at(-1).replace(" 왕복", "")} 왕복`;
+  const boxes = r && all.length ? detail(app, r, sel, basis) : null;
 
-  root.replaceChildren(h("div", { className: "page wide" }, head("flight"),
+  root.replaceChildren(h("div", { className: "page wide fare-page" }, head("flight"),
     h("div", { className: "controls" },
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
       w.nights.length > 1 && segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v, date: "" }))),
-    r && recommend(app, `${r.name.split("-").at(-1).replace(" 왕복", "")} 왕복`, (date) => set({ date })),
-    tagLegend(),
-    r && dateCompare(app, `${r.name.split("-").at(-1).replace(" 왕복", "")} 왕복`, (date) => set({ date })),
-    flows(app, nights),
-    !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "board" },
-      h("div", { className: "stack-col" },
-      h("section", {}, title("출발일별 1인 왕복 가격"),
-        h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
-          cells.map((c) => c.price
-            ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}${c.verified ? " 결제 화면에서 확인" : ""}`, onclick: () => set({ date: c.date }) },
-              h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, tag("paid")), unsure(c) && h("small", {}, tag("noTime")))
-            : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
-        h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
-        ),
+    h("div", { className: "fare-top" },
+      r && recommend(app, city, (date) => set({ date })),
+      boxes && whoChecks(app, r, sel, boxes.sellers)),
+    r && dateCompare(app, city, (date) => set({ date })),
+    boxes ? [h("div", { className: "fare-duo" }, flows(app, nights), h("section", {}, boxes.trend)), boxes.sites]
+      : h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요."),
+    boxes && fold("dates", "다른 출발일 가격 (참고용, 지금은 갱신 안 함)",
+      h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
+        cells.map((c) => c.price
+          ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}${c.verified ? " 결제 화면에서 확인" : ""}`, onclick: () => set({ date: c.date }) },
+            h("span", {}, Number(c.date.slice(8))), h("strong", {}, manwon(c.price)), c.price === low && !unsure(c) && h("em", {}, "최저"), c.verified && h("small", {}, tag("paid")), unsure(c) && h("small", {}, tag("noTime")))
+          : h("div", { className: `cell none ${c.inside ? "" : "out"}` }, h("span", {}, Number(c.date.slice(8))), c.fits && h("small", {}, "기록 없음")))),
+      h("p", { className: "legend" }, h("i", { className: "low" }), "싼 편", h("i", { className: "mid" }), "중간", h("i", { className: "high" }), "비싼 편"),
       sel && departures(app, r, sel)),
-      detail(app, f, r, sel, basis), after()),
-    (!r || !all.length) && after(),
-    freshness(app)));
+    fold("ways", "1인 총비용 비교 (직항과 오사카 경유)", after()),
+    fold("fresh", "언제 바뀌나 (갱신 주기)", freshness(app)),
+    fold("tags", "그림 표시 설명", tagLegend())));
 }
 
 // 구글 항공권을 같은 노선과 날짜로 연다.
@@ -173,26 +176,8 @@ function addPrice(app) {
   return a;
 }
 
-function detail(app, f, r, c, basis) {
-  // 탑승권·시간 그래프 상자와 사이트 비교 상자로 나눈다.
-  const box = (first, ...second) => h("div", { className: "detail" }, h("section", {}, first), h("section", {}, second));
-  // 고른 날짜를 탑승권 모양으로 보여 준다.
+function detail(app, r, c, basis) {
   const plain = basis === "all" ? r.name : r.name.endsWith(" 왕복") ? `김해-${r.name.replace(" 왕복", "")}` : "";
-  const [from, to] = plain.split("-").map((x) => AIRPORTS[x]);
-  const head = [h("div", { className: "pass" },
-    h("div", {}, h("p", {}, r.name), from && to && h("p", { className: "leg" }, `${from} ⇄ ${to}`),
-      h("h2", {}, `${dateLabel(c.depart)} 출발, ${dateLabel(c.return)} 귀국`)),
-    h("div", { className: "stub" }, h("p", { className: c.verified ? "kind-tag checked" : "kind-tag" }, c.verified ? tag("paid", "결제 확인") : tag("list", "목록가")),
-      h("p", { className: "big" }, won(c.price)), h("p", {}, `1인 왕복 · 두 사람 ${won(c.price * 2)}`), c.verified && c.deal && h("p", {}, `조건부 할인: ${c.deal}`)))];
-  const search = external(/^https:\/\/www\.google\.com\//.test(c.trip?.google_url) ? c.trip.google_url : googleFlights(r.name, c), "구글 항공권에서 다시 보기", icon("external-link"));
-  search.prepend(brand("구글").firstChild);
-  search.className = "button";
-  const searches = otherSearches(plain, c).map(([name, url]) => {
-    const a = external(url, `${name}에서 보기`, icon("external-link"));
-    a.prepend(brand(name).firstChild);
-    a.className = "button";
-    return a;
-  });
   const trip = c.trip;
   // 그날 가격을 본 곳을 모두 모은다. '시간대 무관'에는 판매처 비교 값도 함께 넣는다.
   const key = `${c.depart}~${c.return}`;
@@ -206,15 +191,41 @@ function detail(app, f, r, c, basis) {
     if (!old || day > old.at.slice(0, 10) || (day === old.at.slice(0, 10) && x.price < old.price)) bySite.set(x.seller, x);
   }
   const list = [...bySite.values()];
-  // 큰 글씨의 가격이 어디서 본 어느 편인지
-  const seen = basis === "all" ? seenSource(c.source) : null;
-  const top = basis === "all" ? { seller: seen.site, out: seen.out, back: c.back ?? "", at: c.at } : bestSeller(trip);
-  const leg = (label, text) => { const x = flightInfo(text); return h("div", {}, h("dt", {}, label), h("dd", {}, h("b", {}, timeText(x.time)), h("span", {}, brand(x.airline)))); };
-  head[0].append(h("dl", { className: "legs" }, leg("가는 편", top.out), leg("오는 편", top.back),
-    h("div", {}, h("dt", {}, "확인한 곳"), h("dd", {}, h("b", {}, brand(top.seller)), h("span", {}, `${dateLabel(top.at.slice(0, 10))} ${top.at.slice(11, 16)}`)))));
   const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
-  return box([head, priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name))], list.length > 0 && compareSites(list, (basis === "time" ? trip : panelRoute?.trips[key]) || {}),
-    h("div", { className: "searches" }, search, searches, addPrice(app)));
+  return { sellers: list,
+    trend: priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name)),
+    sites: list.length > 0 && h("section", {}, compareSites(list, (basis === "time" ? trip : panelRoute?.trips[key]) || {}, dateLabel(c.depart))) };
+}
+
+// 무엇이 저절로 되고, 무엇은 사람이 브라우저로 열어 봐야 하는지.
+function whoChecks(app, r, c, sellers) {
+  const newest = latestOnly(sellers), isAuto = (x) => /자동/.test(x.how ?? "");
+  const day = (x) => `${Number(x.at.slice(5, 7))}/${Number(x.at.slice(8, 10))}`;
+  const auto = newest.filter(isAuto), seen = sellers.filter((x) => !isAuto(x)).sort((a, b) => a.price - b.price);
+  const at = auto.map((x) => x.at).sort().at(-1);
+  const links = otherSearches(r.name, c).map(([name, url]) => {
+    const a = external(url, name, icon("external-link"));
+    a.prepend(brand(name).firstChild);
+    a.className = "button";
+    return a;
+  });
+  const google = external(/^https:\/\/www\.google\.com\//.test(c.trip?.google_url) ? c.trip.google_url : googleFlights(r.name, c), "구글 항공권", icon("external-link"));
+  google.prepend(brand("구글").firstChild);
+  google.className = "button";
+  return h("section", { className: "fare-who", "aria-label": "자동으로 되는 것과 직접 볼 것" },
+    h("div", {}, h("h3", {}, "🤖 자동으로 됨"),
+      h("ul", {},
+        h("li", {}, `판매처 ${auto.length}곳 가격 수집`, at && ` (마지막 ${day({ at })} ${at.slice(11, 16)})`),
+        sellers.length > auto.length + seen.length && h("li", {}, `이번에 안 잡힌 ${sellers.length - auto.length - seen.length}곳은 옛 값`),
+        h("li", {}, "'사도 될까' 판정"),
+        h("li", {}, "40만 원 아래로 내려오면 메일"))),
+    h("div", { className: "fare-mine" }, h("h3", {}, "👀 브라우저로 직접 봐야 함"),
+      h("ul", {},
+        seen.length > 0 && h("li", {}, "자동 갱신 안 되는 값: ", seen.map((x) => `${x.seller}(${day(x)})`).join(", ")),
+        h("li", {}, "수하물 포함인지 (🧳❔ 표시)"),
+        h("li", {}, "결제 화면의 최종 금액"),
+        h("li", {}, "네이버 항공권 (수집 불가)")),
+      h("div", { className: "searches" }, google, links, addPrice(app))));
 }
 
 // 그 날짜를 본 모든 값. 판매처 비교 값과 시간대 무관 기록을 함께 본다.
@@ -246,15 +257,8 @@ function departures(app, r, c) {
     h("ul", { className: "chips" }, flags.map((t) => h("li", {}, t))));
 }
 
-// 판정에 필요한 5일 가운데 며칠치가 모였는지 칸으로. 다 차면 판정을 글로 붙인다.
-function records(t) {
-  const label = t.days < 5 ? `${t.days}/5일` : t.verdict;
-  return h("small", { className: "records", role: "img", "aria-label": `가격 기록 5일 중 ${Math.min(t.days, 5)}일, ${t.verdict}` },
-    "기록", h("span", {}, [0, 1, 2, 3, 4].map((i) => h("i", { className: i < t.days ? "on" : "" }))), label);
-}
-
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
-function compareSites(list, { unverified, trends }) {
+function compareSites(list, { unverified, trends }, date) {
   const newest = latestOnly(list), sorted = [...list].sort((a, b) => a.price - b.price);
   const prices = list.map((x) => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
   const at = (p) => (hi === lo ? 50 : 4 + ((p - lo) / (hi - lo)) * 92);
@@ -268,13 +272,12 @@ function compareSites(list, { unverified, trends }) {
       h("b", {}, won(x.price), change(trends?.[x.seller], x)),
       h("small", {}, brand(f.airline), " ", timeText(f.time), ` · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} `,
         bagTag(x.baggage), tag(x.verified ? "paid" : "list"), tag(/자동/.test(x.how ?? "") ? "auto" : "manual"),
-        !newest.includes(x) && h("em", { className: "old" }, /자동/.test(x.how ?? "") ? "이번 수집에 없었음" : "직접 본 값이라 자동 갱신 안 됨")),
-      trends?.[x.seller] && records(trends[x.seller]));
+        !newest.includes(x) && h("em", { className: "old" }, " 옛 값")));
   };
-  return h("div", { className: "compare" }, h("h3", {}, `사이트 ${list.length}곳 비교 (1인 왕복)`),
+  return h("div", { className: "compare" }, h("h3", {}, `${date} 출발, 사이트 ${list.length}곳 (1인 왕복, 싼 순)`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
-    h("p", { className: "group" }, "싼 순서. 흐린 줄은 이번 수집 전에 본 값"),
-    h("ul", { className: "dots" }, sorted.map(row)),
+    h("ul", { className: "dots" }, sorted.slice(0, 6).map(row)),
+    sorted.length > 6 && h("details", {}, h("summary", {}, `나머지 ${sorted.length - 6}곳 보기`), h("ul", { className: "dots" }, sorted.slice(6).map(row))),
     unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
       h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
     h("p", { className: "legend" }, h("i", { className: "dot full" }), tag("bagYes"), h("i", { className: "dot half" }), tag("bagHalf"), h("i", { className: "dot empty" }), tag("bagUnknown"), tag("bagNo")));

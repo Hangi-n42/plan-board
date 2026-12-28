@@ -173,10 +173,9 @@ export function recommend(app, route, pick) {
     h("button", { className: "pick", onclick: () => pick(dates[best.i].start) },
       h("span", {}, `${name(best.i)} (${dateLabel(dates[best.i].start)}~${dateLabel(dates[best.i].end)})`),
       h("strong", {}, won(x.price)),
-      h("span", {}, brand(x.seller), brand(f.airline), timeText(f.time), " ", tag(x.verified ? "paid" : "list", x.verified ? "결제 확인" : "목록가"), " ", bagTag(x.baggage), ` ${stamp(x)} 확인`)),
+      h("span", {}, brand(x.seller), brand(f.airline), timeText(f.time), x.back && ` · 귀국 ${flightInfo(x.back).time || "시각 미확인"} `, " ", tag(x.verified ? "paid" : "list", x.verified ? "결제 확인" : "목록가"), " ", bagTag(x.baggage), ` ${stamp(x)} 확인`)),
     best.lower && h("p", { className: "muted" }, `수하물 포함이 확인된 값으로 판정해요. 더 싼 ${won(best.lower.price)}(${best.lower.seller})은 수하물 미확인이에요.`),
     x.deal && h("p", { className: "muted" }, `${x.deal}에도 살 수 있어요(해당 결제 수단만).`),
-    h("p", { className: "muted" }, `목표는 1인 ${goal} 미만이에요. 앞으로의 가격을 보장하지 않아요.`),
-    h("ul", { className: "moves" }, list.map((s, i) => { const [kind, text] = moved(s);
+    list.length > 1 && h("ul", { className: "moves" }, list.map((s, i) => { const [kind, text] = moved(s);
       return h("li", {}, h("b", {}, name(i)), " ", s.price ? won(s.price.price) : "최근 값 없음", " ", h("span", { className: `chg ${kind}` }, text)); })));
 }
