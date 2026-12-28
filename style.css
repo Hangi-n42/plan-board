@@ -755,11 +755,6 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 
 /* 가격 탭: 짧게. 두 칸씩 놓고, 나머지는 접는다 */
 .page.fare-page .controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; border: 0; background: none; margin-block: 0 10px; }
-.fare-page .fare-top, .fare-page .fare-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
-.fare-page > section, .fare-page .fare-top > section, .fare-page .fare-duo > section, .fare-page .fare-fold { margin: 0 0 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
-.fare-page .fare-top > section, .fare-page .fare-duo > section { margin: 0; }
-.fare-page .fare-duo .flow { margin: 8px 0 0; padding: 0; border: 0; }
-.fare-page .fare-duo .hourly { margin-top: 0; }
 .fare-page .fare-who { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .fare-page .fare-who h3 { margin: 0 0 4px; }
 .fare-page .fare-who ul { margin: 0; padding-left: 18px; font-size: 14px; }
@@ -767,7 +762,7 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .fare-page .fare-who .searches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .fare-page .fare-who .searches .button { margin: 0; }
 .fare-page .compare { margin: 0; }
-.fare-page .compare .dots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); column-gap: 24px; }
+.fare-page .compare .dots { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
 .fare-page .compare .dots li { padding-block: 6px; align-content: start; }
 .fare-page .compare .dots em { grid-column: auto; }
 .fare-page .fare-fold > summary { cursor: pointer; font-weight: 700; min-height: 24px; }
@@ -775,9 +770,19 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .fare-page .fare-fold section { margin: 0; padding: 0; border: 0; }
 .fare-page .fare-fold .ways-box { max-width: none; }
 .fare-page .fare-fold .cal { max-width: 560px; }
-@media (min-width: 1180px) {
-  .fare-page .fare-top { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .fare-page .fare-duo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-}
-.fare-page .fare-duo > :only-child { grid-column: 1 / -1; }
 @media (max-width: 520px) { .tag { gap: 3px; margin-right: 4px; padding: 1px 5px; font-size: 12px; } .tag-mark { font-size: 17px; } }
+.fare-page .fare-cols { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.fare-page .fare-col { display: contents; }
+.fare-page .fare-cols section { margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.fare-page .fare-cols .signals { order: 3; } .fare-page .fare-cols .fare-trend { order: 4; }
+.fare-page .fare-cols .ai-pick { order: 1; } .fare-page .fare-cols .fare-who { order: 2; }
+.fare-page .fare-cols .signals .flow { margin: 8px 0 0; padding: 0; border: 0; }
+.fare-page .fare-trend .hourly { margin-top: 0; }
+@media (min-width: 760px) { .fare-page .compare .dots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1180px) {
+  .fare-page .fare-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .fare-page .fare-col { display: flex; flex-direction: column; gap: 10px; }
+  .fare-page .fare-col > section:last-child { flex: 1; }
+  .fare-page .compare .dots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.fare-page .fare-fold { margin: 0 0 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
