@@ -117,12 +117,12 @@ function price(app, root, arg) {
     h("div", { className: "controls" },
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
       w.nights.length > 1 && segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v, date: "" }))),
-    h("div", { className: "fare-top" },
-      r && recommend(app, city, (date) => set({ date })),
-      boxes && whoChecks(app, r, sel, boxes.sellers)),
     r && dateCompare(app, city, (date) => set({ date })),
-    boxes ? [h("div", { className: "fare-duo" }, flows(app, nights), h("section", {}, boxes.trend)), boxes.sites]
-      : h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요."),
+    // 두 기둥으로 쌓아 카드 높이가 달라도 빈칸이 생기지 않게 한다. 좁은 화면에서는 CSS 순서대로 한 줄.
+    h("div", { className: "fare-cols" },
+      h("div", { className: "fare-col" }, r && recommend(app, city, (date) => set({ date })), flows(app, nights)),
+      boxes && h("div", { className: "fare-col" }, whoChecks(app, r, sel, boxes.sellers), h("section", { className: "fare-trend" }, boxes.trend))),
+    boxes ? boxes.sites : h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요."),
     boxes && fold("dates", "다른 출발일 가격 (참고용, 지금은 갱신 안 함)",
       h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
         cells.map((c) => c.price

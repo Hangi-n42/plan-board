@@ -15,7 +15,7 @@ export function priceFlow(trip, today_) {
   const now = latest ? Math.min(...seen.filter((x) => x.at.startsWith(latest)).map((x) => x.price)) : null;
   const old = latest && (day(today_) - day(latest) > 3);
   const main = document.querySelector("main")?.clientWidth || 390;
-  const W = Math.max(300, Math.min((matchMedia("(min-width: 1180px)").matches ? main * 0.6 : main) - 60, 920)), H = 250, L = 44, R = 8, T = 22, B = 26;
+  const W = Math.max(300, Math.min((matchMedia("(min-width: 1180px)").matches ? main * 0.6 : main) - 60, 920)), H = matchMedia("(min-width: 1180px)").matches ? 585 : 250, L = 44, R = 8, T = 22, B = 26;
   const last = g.points.at(-1), t0 = day(g.points[0][0]), today = day(last[0]), t1 = today + 14;
   const all = [g.low, g.high, g.buy, ...(now ? [now] : [])];
   const lo = Math.floor((Math.min(...all) - 8000) / 10000) * 10000, hi = Math.ceil((Math.max(...all) + 8000) / 10000) * 10000;
