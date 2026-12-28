@@ -727,7 +727,22 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .date-compare table { width: 100%; border-collapse: collapse; margin-top: 12px; }
 .date-compare th, .date-compare td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .date-compare td.low { font-weight: 700; }
-.date-compare td.low::before { content: "▼ "; font-size: 0.75rem; }
+.date-compare td.low { box-shadow: inset 3px 0 0 var(--ink); }
 
 .trend-summary .lead { margin: 0 0 6px; font-weight: 700; }
 .trend-summary ul { margin: 0; padding-left: 18px; }
+
+/* AI 추천과 변동 화살표 */
+.ai-pick .pick { display: grid; justify-items: start; justify-content: start; gap: 4px; width: 100%; height: auto; text-align: left; padding: 14px; font-weight: 500; border-width: 2px; }
+.ai-pick .pick strong { font-size: 2rem; line-height: 1.2; }
+.ai-pick .lead { margin: 10px 0 6px; font-weight: 700; }
+.ai-pick .moves { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; }
+.chg { display: inline-block; margin-left: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.chg.up { color: #c62a1c; }
+.chg.down { color: #12703a; }
+.chg.same { color: var(--dim); font-weight: 500; }
+@media (prefers-color-scheme: dark) { .chg.up { color: #ff8577; } .chg.down { color: #5fd38d; } }
+.compare .dots em.old { color: var(--dim); font-weight: 600; }
+.date-compare td { white-space: nowrap; }
+.ai-pick .pick > span:last-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+@media (max-width: 500px) { .date-compare table { font-size: 14px; } .date-compare .chg { display: block; margin: 0; } }
