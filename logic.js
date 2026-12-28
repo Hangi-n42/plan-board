@@ -267,15 +267,24 @@ export function newestBySeller(list) {
   return [...out.values()];
 }
 
+const cheapestOf = (list) => list.reduce((a, b) => (!a || b.price < a.price ? b : a), null);
+// 위탁수하물이 포함된 값(없으면 전체) 가운데 가장 최근에 본 날의 최저가.
+export function judged(sellers) {
+  const bagged = sellers.filter((x) => x.baggage === "포함" || x.verified); // 결제 확인값은 수하물까지 본 값이다
+  return cheapestOf(latestOnly(bagged.length ? bagged : sellers));
+}
+
 // 결제 화면까지 열어 확인한 값. 확인한 지 stale일 안이면 그 날짜의 대표 가격으로 쓴다(목록가보다 우선).
 export function withVerified(fares, panel, now) {
   const out = Object.fromEntries(Object.entries(fares).map(([route, cells]) => [route, { ...cells }]));
   for (const r of (panel?.routes ?? []).filter((x) => x.name.endsWith(" 왕복"))) {
     const route = `김해-${r.name.replace(" 왕복", "")}`;
     for (const [key, t] of Object.entries(r.trips)) {
-      const x = newestBySeller(t.sellers ?? []).filter((s) => s.verified && daysBetween(s.at.slice(0, 10), now) <= (panel.stale_days ?? 3)
-        && !hiddenTrip({ depart: t.depart, return: t.return, source: s.out })).sort((a, b) => a.price - b.price)[0];
-      if (x) (out[route] ??= {})[key] = { depart: t.depart, return: t.return, price: x.price, at: x.at, source: `${x.seller} (${x.out ?? ""})`, back: x.back ?? "", deal: x.deal ?? "", verified: true };
+      // 결제 확인값이 있던 날짜는 판정과 같은 값을 대표 가격으로 쓴다.
+      if (!(t.sellers ?? []).some((s) => s.verified)) continue;
+      const x = judged(newestBySeller(t.sellers).filter((s) => daysBetween(s.at.slice(0, 10), now) <= (panel.stale_days ?? 3)
+        && !hiddenTrip({ depart: t.depart, return: t.return, source: s.out })));
+      if (x) (out[route] ??= {})[key] = { depart: t.depart, return: t.return, price: x.price, at: x.at, source: `${x.seller} (${x.out ?? ""})`, back: x.back ?? "", deal: x.deal ?? "", verified: !!x.verified };
     }
   }
   return out;
@@ -751,8 +760,7 @@ export function trendSummary(trips, now, { buy, ok, stale = 3 }) {
     const sellers = newestBySeller(t?.sellers ?? []).filter((x) => fresh(x.at));
     const cheapest = (list) => list.reduce((a, b) => (!a || b.price < a.price ? b : a), null);
     // 위탁수하물이 포함된 값으로 판단한다(그런 값이 없으면 전체). 가장 최근에 본 날의 것만.
-    const bagged = sellers.filter((x) => x.baggage === "포함");
-    const price = cheapest(latestOnly(bagged.length ? bagged : sellers));
+    const price = judged(sellers);
     const any = cheapest(latestOnly(sellers));
     const lower = price && any.price < price.price ? any : null; // 수하물 확인이 안 돼 판정에서 뺀 더 싼 값
     const level = !price ? "none" : price.price <= buy ? "buy" : price.price <= ok ? "ok" : "watch";
