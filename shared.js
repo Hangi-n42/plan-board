@@ -169,11 +169,12 @@ export function recommend(app, route, pick) {
   const why = best.level === "buy" ? `기준가 ${manwon(buy)} 원 이하예요.` : best.level === "ok" ? `기준가 ${manwon(buy)} 원은 넘지만 상한 ${manwon(ok)} 원 이하예요.` : `상한 ${manwon(ok)} 원을 넘어요.`;
   return h("section", { className: `ai-pick ${best.level}`, "aria-label": HEAD },
     title(HEAD, edit),
-    h("p", { className: "lead" }, h("b", { className: "verdict" }, verdict), ` ${why}${x.verified ? "" : " 결제 화면에서 먼저 확인하세요."}`),
+    h("p", { className: "lead" }, h("b", { className: "verdict" }, verdict), ` ${why}${x.verified || best.level === "watch" ? "" : " 결제 화면에서 먼저 확인하세요."}`),
     h("button", { className: "pick", onclick: () => pick(dates[best.i].start) },
       h("span", {}, `${name(best.i)} (${dateLabel(dates[best.i].start)}~${dateLabel(dates[best.i].end)})`),
       h("strong", {}, won(x.price)),
       h("span", {}, brand(x.seller), brand(f.airline), timeText(f.time), " ", tag(x.verified ? "paid" : "list", x.verified ? "결제 확인" : "목록가"), " ", bagTag(x.baggage), ` ${stamp(x)} 확인`)),
+    best.lower && h("p", { className: "muted" }, `수하물 포함이 확인된 값으로 판정해요. 더 싼 ${won(best.lower.price)}(${best.lower.seller})은 수하물 미확인이에요.`),
     x.deal && h("p", { className: "muted" }, `${x.deal}에도 살 수 있어요(해당 결제 수단만).`),
     range && h("p", { className: "muted" }, `기준가는 최근 두 달 구글 항공권 가격의 중간값, 상한은 정해 둔 값이에요. 앞으로의 가격을 보장하지 않아요.`),
     h("ul", { className: "moves" }, list.map((s, i) => { const [kind, text] = moved(s);

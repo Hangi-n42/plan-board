@@ -293,5 +293,7 @@ test("추이 요약: 같은 판매처의 직전 값과만 비교하고, 하락·
   assert.equal(run({}, [seller(399000)]).level, "buy");
   assert.equal(run({}, [seller(421000)]).level, "watch");
   const paid = run({}, [seller(390000), seller(416000, { verified: true })]);
-  assert.deepEqual([paid.level, paid.price.price], ["ok", 416000]); // 확인값이 있으면 그것으로 판단
+  assert.deepEqual([paid.level, paid.price.price], ["ok", 416000]); // 같은 때 본 것이면 확인값
+  const later = run({}, [seller(416000, { verified: true, at: "2027-01-04 21:00", baggage: "포함" }), seller(421500, { baggage: "포함" }), seller(410000, { seller: "b", baggage: "미확인" })]);
+  assert.deepEqual([later.level, later.price.price, later.lower.price], ["watch", 421500, 410000]); // 더 새 값이 옛 확인값을 대신한다
 });
