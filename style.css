@@ -716,3 +716,14 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 /* 이모티콘 표시 */
 .tag { display: inline-block; white-space: nowrap; margin-right: 6px; }
 .tag-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 0.8125rem; color: var(--muted); }
+
+/* 출발일 비교 */
+.date-compare .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.date-compare .sides button { display: block; height: auto; text-align: left; padding: 12px; font-weight: 400; }
+.date-compare .sides p { margin: 6px 0 0; }
+.date-compare .sides b { font-size: 1.25rem; }
+.date-compare small { display: block; font-size: 0.8125rem; color: var(--muted); }
+.date-compare table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.date-compare th, .date-compare td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.date-compare td.low { font-weight: 700; }
+.date-compare td.low::before { content: "▼ "; font-size: 0.75rem; }

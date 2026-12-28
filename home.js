@@ -3,7 +3,7 @@ import { cardRows } from "./cards.js";
 import { checkPlan } from "./check.js";
 import { planB } from "./food.js";
 import { entriesOn, write } from "./journal.js";
-import { tripSignals, byTime, cardsFor, clock, countdown, dateLabel, dayState, dayWeather, daysBetween, duration, isDate, isMove, kindOf, manwon, num, photosForDays, planDates, today } from "./logic.js";
+import { tripSignals, byTime, cardsFor, clock, countdown, dateLabel, dayState, dayWeather, daysBetween, duration, isDate, isMove, kindOf, manwon, num, photosForDays, planDates, today, openDates } from "./logic.js";
 import { budget, left } from "./money.js";
 import { bar, degrees, facts, mapButtons, STATES, wayColors, wear } from "./shared.js";
 import { external, h, icon, link, photo, title, won } from "./ui.js";
@@ -19,7 +19,9 @@ export function home(app, root) {
       h("div", { className: "hero-text" },
         dates && h("p", { className: "count" }, over ? "다녀왔어요" : countdown(dates.start, now)),
         h("h1", {}, [...new Set(p.days.map((d) => d.stay).filter(Boolean))].join(", ") || p.name),
-        dates && h("p", { className: "when" }, `${dateLabel(dates.start)}부터 ${dateLabel(dates.end)}까지 ${nights}박 ${nights + 1}일`)),
+        dates && h("p", { className: "when" }, openDates(trip).length
+          ? `${nights}박 ${nights + 1}일 저녁 출발. 출발일 미정: ${openDates(trip).map((o) => dateLabel(o.start)).join(" 또는 ")}`
+          : `${dateLabel(dates.start)}부터 ${dateLabel(dates.end)}까지 ${nights}박 ${nights + 1}일`)),
       extras.hero && external(extras.hero.page, `사진 ${extras.hero.author}, ${extras.hero.license}`)),
     h("div", { className: "page bands home" },
       over ? memories(app) : next(app, p),

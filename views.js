@@ -1,4 +1,4 @@
-import { bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, splitWatch, topLines } from "./logic.js";
+import { shownPlans, bestSeller, calendar, dateLabel, daysBetween, isDate, manwon, priceLevel, today, byFreshness, flightInfo, seenSource, siteOffers, byDeparture, splitWatch, topLines } from "./logic.js";
 import { brand } from "./brands.js";
 import { cardRows } from "./cards.js";
 import { compare } from "./compare.js";
@@ -8,7 +8,7 @@ import { home, preview } from "./home.js";
 import { journal } from "./journal.js";
 import { money } from "./money.js";
 import { plan } from "./plan.js";
-import { bar, check, decision, facts, freshness, signals, ways } from "./shared.js";
+import { bar, check, dateCompare, decision, facts, freshness, signals, ways } from "./shared.js";
 import { stay } from "./stay.js";
 import { $, external, h, icon, isApple, link, s, segments, title, won, bagTag, tag, tagLegend, timeText } from "./ui.js";
 
@@ -26,7 +26,7 @@ function more(app, root) {
       row("#/today", "map-pin", "여행 중 화면 미리 보기", "여행 날 첫 화면이 이렇게 바뀌어요"))),
     h("section", {}, title("고르고 비교하기"), h("div", { className: "menu" },
       row("#/food", "utensils", "식당 고르기", "끼니마다 후보를 보고 투표하기"),
-      app.trip.plans.length > 1 && row("#/compare", "list-checks", "일정 비교", app.trip.plans.map((p) => p.name.replace(/\s*\(.*\)$/, "")).join(", ")))),
+      shownPlans(app.trip).length > 1 && row("#/compare", "list-checks", "일정 비교", shownPlans(app.trip).map((p) => p.name.replace(/\s*\(.*\)$/, "")).join(", ")))),
     h("section", {}, title("자료와 설정"), h("div", { className: "menu" },
       row("#/docs", "book-open", "문서", "일정표, 비용 계산, 조사 자료"),
       edit && row("#/history", "history", "변경 기록", "누가 바꿨는지 보고 되돌리기"),
@@ -112,8 +112,9 @@ function price(app, root, arg) {
   root.replaceChildren(h("div", { className: "page wide" }, head("flight"),
     h("div", { className: "controls" },
       routes.length > 1 && segments("노선", routes.map((x) => [x.id, x.name]), r.id, (v) => set({ route: v })),
-      segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v, date: "" }))),
+      w.nights.length > 1 && segments("박수", w.nights.map((n) => [n, `${n}박 ${n + 1}일`]), nights, (v) => set({ nights: v, date: "" }))),
     tagLegend(),
+    r && dateCompare(app, `${r.name.split("-").at(-1).replace(" 왕복", "")} 왕복`, (date) => set({ date })),
     signals(app, f, nights),
     !r || !all.length ? h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요.") : h("div", { className: "board" },
       h("div", { className: "stack-col" },
@@ -155,7 +156,7 @@ function otherSearches(route, c) {
 function pastRecord(app, w, route) {
   const city = route.replace(/^김해-| 왕복$/g, "");
   const trips = Object.values((app.extras.panel?.routes ?? []).find((x) => x.name === `${city} 왕복`)?.trips ?? {})
-    .filter((t) => !w.nights.includes(daysBetween(t.depart, t.return)) && t.history?.length > 1);
+    .filter((t) => !w.nights.includes(daysBetween(t.depart, t.return)) && daysBetween(t.depart, t.return) !== 4 && t.history?.length > 1);
   if (!trips.length) return null;
   const n = daysBetween(trips[0].depart, trips[0].return);
   const label = `${trips.map((t) => `${dateLabel(t.depart)}~${dateLabel(t.return)}`).join(", ")} (${n}박 ${n + 1}일)`;
