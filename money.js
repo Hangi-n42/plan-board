@@ -1,4 +1,5 @@
 // 간편 정산. 쓴 돈은 비공개 저장소에만 저장되고 공개 자료에는 들어가지 않는다.
+import { rateNow } from "./live.js";
 import { budgetOf, Conflict, dateLabel, FOR_OTHER, num, settle, SPEND, today } from "./logic.js";
 import { h, icon, segments, title, toast, won, yen } from "./ui.js";
 
@@ -9,7 +10,7 @@ export function money(app, root) {
       h("p", {}, "쓴 돈은 공개하지 않아요. 고치기를 켠 사람만 보고 적을 수 있어요."),
       h("p", {}, h("button", { className: "main", onclick: app.settings }, "고치기 켜기"))));
   }
-  const rate = num(app.extras.rates.at(-1)?.krw_per_100jpy), list = app.trip.expenses ?? [];
+  const rate = rateNow(app.extras), list = app.trip.expenses ?? [];
   const sum = settle(list, rate), b = budget(app);
   root.replaceChildren(h("div", { className: "page" }, h("h1", {}, "쓴 돈"),
     b && left(b), h("div", { className: "two" }, h("div", {}, entry(app, sum, rate), result(sum)), h("div", {}, b && versus(app, b), history(app, list, rate)))));
@@ -17,7 +18,7 @@ export function money(app, root) {
 
 // 지금 기준으로 삼은 일정의 예상 비용과 쓴 돈. 환율이 없으면 계산하지 않는다.
 export function budget(app, now = today()) {
-  const plan = app.trip.plans.find((p) => p.id === app.trip.activePlan) ?? app.trip.plans[0], rate = num(app.extras.rates.at(-1)?.krw_per_100jpy);
+  const plan = app.trip.plans.find((p) => p.id === app.trip.activePlan) ?? app.trip.plans[0], rate = rateNow(app.extras);
   return app.canEdit && plan && rate ? budgetOf(plan, app.trip.expenses ?? [], { rate, now, limit: num(limitOf(app)?.amount) }) : null;
 }
 const limitOf = (app) => (app.trip.budget ?? []).find((b) => b.id === "limit");

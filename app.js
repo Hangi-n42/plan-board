@@ -6,6 +6,7 @@ import { cardsBlock } from "./cards.js";
 import { FIELDS, TITLES } from "./fields.js";
 import { planB } from "./food.js";
 import { VIEWS } from "./views.js";
+import { watchRate } from "./live.js";
 
 const POLL_MS = 15000, VIEW_POLL_MS = 60000, EXTRAS_MS = 5 * 60000;
 const TABS = { home: ["홈", "house"], plan: ["일정", "calendar-days"], todo: ["준비", "list-checks"], price: ["가격", "ticket"], yen: ["엔화", "japanese-yen"], more: ["더보기", "menu"] };
@@ -447,6 +448,12 @@ function install() {
         : "크롬이나 삼성 인터넷의 메뉴에서 ‘홈 화면에 추가’를 고르세요. 카카오톡 안에서 열었다면 먼저 다른 브라우저로 여세요."));
 }
 
+
+// 시세가 바뀌면 다시 그린다. 엔화 화면은 그래프가 이어지게 받을 때마다. 무언가 적는 중이면 다음 차례에.
+watchRate(({ moved }) => {
+  if (!app.gh || $("dialog").open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) return;
+  if (moved || route().tab === "yen") render();
+});
 
 const invite = location.hash.startsWith("#/") ? { repo: "", key: "" } : readInvite(location.hash);
 if (location.hash && !location.hash.startsWith("#/")) history.replaceState(null, "", location.pathname); // 주소창과 방문 기록에서 키를 지운다

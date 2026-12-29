@@ -1,6 +1,7 @@
 // 여러 화면이 함께 쓰는 계산과 조각
 import { brand } from "./brands.js";
 import { priceFlow } from "./flow.js";
+import { rateNow } from "./live.js";
 import {
   tripSignals, dateLabel, dayWeather, daysBetween, faresByRoute, withVerified, isDate, countdown, manwon, mapLinks, num, planCost, planDates, today, flightInfo, panelFares, lastChecked, openDates, compareDates, trendSummary, recommendDate } from "./logic.js";
 import { bagTag, external, h, icon, link, tag, timeText, title, won, change } from "./ui.js";
@@ -10,7 +11,7 @@ import { bagTag, external, h, icon, link, tag, timeText, title, won, change } fr
 export function facts(app) {
   const { trip, extras } = app;
   const plan = trip.plans.find((p) => p.id === trip.activePlan) ?? trip.plans[0];
-  const rate = num(extras.rates.at(-1)?.krw_per_100jpy);
+  const rate = rateNow(extras);
   const fares = withVerified(faresByRoute([...extras.fares, ...panelFares(extras.panel)]), extras.panel, today());
   const main = extras.options?.options?.[0]?.route ?? extras.config?.routes?.[0];
   const fareFor = (p, route = main) => {
@@ -112,7 +113,7 @@ export function freshness(app) {
     ["판매처별 가격", "주기", now <= "2027-01-05" ? "1/5까지 2/22 출발 하루 4번, 2/20 출발 하루 2번" : now <= "2027-01-23" ? "1/6~23은 쉼 (조회 한도)" : "2/22 출발만 하루 1번", last.sellers],
     ["사도 될까 판정", "주기", "가격을 새로 받을 때마다", app.extras.panel?.newest],
     ["결제 화면 확인", now <= "2027-01-05" ? "조건부" : "수동", now <= "2027-01-05" ? "1/5까지 매일 20:41 점검. 1인 40만 원 이하일 때만 결제 화면을 열어 봄 (확인용 PC가 켜져 있어야 함)" : "필요할 때 직접 확인", last.verified],
-    ["환율", "주기", "엔화 탭 시세는 열어 두면 30분마다. 비용 계산과 시세를 못 받을 때 쓰는 기준 환율은 하루 4번 받음 (값은 하루 한 번 바뀜)", last.rates, "기준 환율"],
+    ["환율", "주기", "열어 두면 1분마다 지금 시세를 받아 엔화 탭과 비용 계산에 씀. 못 받을 때 쓰는 기준 환율은 하루 4번 받음 (값은 하루 한 번 바뀜)", last.rates, "기준 환율"],
     ["숙소 가격", "주기", "하루 1번", last.hotels],
     ["날씨 예보", "주기", now < "2027-01-29" ? "1월 말부터 (지금은 평년값)" : "하루 4번", ""],
   ];
