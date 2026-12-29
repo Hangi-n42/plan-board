@@ -1,7 +1,14 @@
 // 지금 원/엔 시세(100엔당 원). 화면이 열려 있는 동안 1분마다 받고, 받은 값은 이 기기에 하루치를 남겨 실시간 그래프로 쓴다.
 import { num } from "./logic.js";
 
-const LIVE = "https://api.coinbase.com/v2/exchange-rates?currency=JPY", EVERY = 60000, FRESH = 30 * 60000, DAY = 864e5, KEY = "trip.yen";
+// 보안 프로그램이나 인터넷망이 한 곳을 막아도 보이게, 앞에서부터 차례로 받는다. 되는 곳은 다음에도 먼저 부른다.
+const SOURCES = [
+  ["Coinbase", "https://api.coinbase.com/v2/exchange-rates?currency=JPY", (d) => Number(d.data.rates.KRW)],
+  ["FXRatesAPI", "https://api.fxratesapi.com/latest?base=JPY&currencies=KRW", (d) => Number(d.rates.KRW)],
+  ["마나나", "https://api.manana.kr/exchange/rate/KRW/JPY.json", (d) => Number(d[0].rate)],
+];
+let first = 0;
+const EVERY = 60000, FRESH = 30 * 60000, DAY = 864e5, KEY = "trip.yen";
 let points = load(), failed = false, asked = 0, started = false;
 
 function load() {
@@ -9,6 +16,8 @@ function load() {
 }
 
 export const livePoints = () => points;
+// 마지막 값을 어디서 받았는지.
+export const liveSource = () => points.at(-1)?.[2] ?? "";
 // 30분 넘게 묵은 값은 지금 시세라고 하지 않는다.
 export function liveRate() {
   const [at, rate] = points.at(-1) ?? [];
@@ -22,15 +31,19 @@ async function refresh(changed) {
   if (document.hidden || Date.now() - asked < EVERY - 5000) return;
   asked = Date.now();
   const before = liveRate()?.rate, was = failed;
-  try {
-    const res = await fetch(LIVE, { cache: "no-store" });
-    const rate = Math.round(Number((await res.json()).data.rates.KRW) * 100000) / 1000;
-    if (!res.ok || !(rate > 300 && rate < 2000)) throw new Error("환율 값 없음");
-    points = [...points.filter(([t]) => Date.now() - t < DAY), [Date.now(), rate]];
-    failed = false;
-    try { localStorage.setItem(KEY, JSON.stringify(points)); } catch { /* 저장이 안 되면 이번에 받은 것만 쓴다 */ }
-  } catch {
-    failed = true;
+  failed = true;
+  for (let n = 0; n < SOURCES.length; n++) {
+    const i = (first + n) % SOURCES.length, [name, url, pick] = SOURCES[i];
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      const rate = Math.round(pick(await res.json()) * 100000) / 1000;
+      if (!res.ok || !(rate > 300 && rate < 2000)) continue;
+      points = [...points.filter(([t]) => Date.now() - t < DAY), [Date.now(), rate, name]];
+      failed = false;
+      first = i;
+      try { localStorage.setItem(KEY, JSON.stringify(points)); } catch { /* 저장이 안 되면 이번에 받은 것만 쓴다 */ }
+      break;
+    } catch { /* 다음 곳을 부른다 */ }
   }
   changed({ moved: liveRate()?.rate !== before || failed !== was });
 }
