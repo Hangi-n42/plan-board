@@ -186,7 +186,7 @@ export class GitHub {
       read("data/places.json", JSON.parse), read("data/climate.json", JSON.parse), read("data/phrases.json", JSON.parse),
       read("data/restaurants.json", JSON.parse), read("data/backups.json", JSON.parse), read("data/compare.json", JSON.parse),
       fetch("data/site.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => null)]); // 마감일과 숙소 가격은 공개 자료에만 정리돼 있다
-    return { config, options, fares, rates, weather, panel, photos, places, climate, phrases, restaurants, backups, compare, deadlines: open?.deadlines, hotels: open?.hotels };
+    return { config, options, fares, rates, weather, panel, photos, places, climate, phrases, restaurants, backups, compare, yen: open?.yen, deadlines: open?.deadlines, hotels: open?.hotels };
   }
 
   rendered(path) {
