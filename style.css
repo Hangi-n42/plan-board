@@ -803,6 +803,14 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
 .yen-odds .bar { grid-column: 1 / -1; }
 .yen-odds .bar i { background: var(--way-0); }
 .yen-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.yen-plot { position: relative; }
+.yen-tip { position: absolute; display: none; pointer-events: none; transform: translate(10px, calc(-100% - 10px)); padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); box-shadow: 0 2px 8px rgb(0 0 0 / .18); white-space: nowrap; line-height: 1.3; }
+.yen-tip.on { display: grid; }
+.yen-tip.left { transform: translate(calc(-100% - 10px), calc(-100% - 10px)); }
+.yen-tip.below { transform: translate(10px, 10px); }
+.yen-tip.left.below { transform: translate(calc(-100% - 10px), 10px); }
+.yen-tip b { font-size: 16px; }
+.yen-tip small { color: var(--dim); }
 .yen-chart text { font-size: 11px; fill: var(--dim); }
 .yen-chart .grid { stroke: var(--line); } .yen-chart .line { fill: none; stroke: var(--way-0); stroke-width: 2; stroke-linejoin: round; }
 .yen-chart .target { stroke: var(--red); stroke-dasharray: 5 4; stroke-width: 1.5; }

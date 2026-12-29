@@ -13,6 +13,9 @@ export function yenSeries(yen, rates) {
   return [...days].sort((a, b) => a[0].localeCompare(b[0]));
 }
 
+// 1분마다 다시 그려도 커서를 올려 둔 자리의 값이 남게 적어 둔다.
+let pointed = null;
+
 function chart(points, target, kind) {
   const main = document.querySelector("main")?.clientWidth || 390;
   const W = Math.max(300, Math.min(main, 1480) - 74), H = W > 800 ? 300 : 230, L = 44, R = 8, T = 10, B = 22;
@@ -41,18 +44,34 @@ function chart(points, target, kind) {
   const cross = s("line", { y1: T, y2: H - B, class: "cross" }), dot = s("circle", { cx: xs.at(-1), cy: y(last), r: 5, class: "now" });
   if (target >= lo && target <= hi) svg.append(s("line", { x1: L, x2: W - R, y1: y(target), y2: y(target), class: "target" }), text(W - R, y(target) + 13, `${target}원`, "end"));
   svg.append(s("polyline", { points: points.map(([, v], i) => `${xs[i].toFixed(1)},${y(v).toFixed(1)}`).join(" "), class: "line" }), cross, dot);
-  const tip = h("p", { className: "muted" }, "그래프를 누르면 그때 값이 보여요.");
+  const tip = h("div", { className: "yen-tip", "aria-live": "polite" });
+  const show = (i) => {
+    const x = xs[i], py = y(points[i][1]);
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.classList.add("on");
+    dot.setAttribute("cx", x); dot.setAttribute("cy", py);
+    tip.replaceChildren(h("b", {}, `${points[i][1].toFixed(1)}원`), h("small", {}, points[i][0]));
+    tip.style.left = `${(x / W) * 100}%`; tip.style.top = `${(py / H) * 100}%`;
+    tip.className = `yen-tip on${x > W * 0.7 ? " left" : ""}${py < 60 ? " below" : ""}`;
+  };
   const move = (e) => {
     const box = svg.getBoundingClientRect(), at = ((e.clientX - box.left) * W) / box.width;
     let i = 0;
     for (let k = 1; k < xs.length; k++) if (Math.abs(xs[k] - at) < Math.abs(xs[i] - at)) i = k;
-    cross.setAttribute("x1", xs[i]); cross.setAttribute("x2", xs[i]); cross.classList.add("on");
-    dot.setAttribute("cx", xs[i]); dot.setAttribute("cy", y(points[i][1]));
-    tip.textContent = `${points[i][0]} · ${points[i][1].toFixed(1)}원`;
+    pointed = { kind, at: points[i][0] };
+    show(i);
   };
   svg.addEventListener("pointermove", move);
   svg.addEventListener("pointerdown", move);
-  return [svg, tip];
+  // 마우스는 그래프를 벗어나면 지우고, 손가락으로 누른 값은 남긴다.
+  svg.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
+    pointed = null;
+    tip.className = "yen-tip"; cross.classList.remove("on");
+    dot.setAttribute("cx", xs.at(-1)); dot.setAttribute("cy", y(last));
+  });
+  const kept = pointed?.kind === kind ? points.findIndex((p) => p[0] === pointed.at) : -1;
+  if (kept >= 0) show(kept);
+  return [h("div", { className: "yen-plot" }, svg, tip), h("p", { className: "muted" }, "그래프에 커서를 올리거나 누르면 그때 값이 보여요.")];
 }
 
 const clockOf = (ms) => new Date(ms).toTimeString().slice(0, 5);
@@ -90,7 +109,7 @@ export function yenView(app, root) {
     h("section", { className: "yen-chart" },
       title("흐름", segments("기간", [["live", "실시간"], ["year", "1년"], ["long", "2005년부터"]], range, (v) => set({ yenRange: v }))),
       range !== "live" ? chart(range === "long" ? y.monthly : series, y.target, range)
-        : dots.length > 1 ? [chart(dots, y.target, "live"), h("p", { className: "muted" }, "이 기기에서 화면을 열어 둔 동안 받은 값이에요 (최근 24시간). 닫아 둔 시간은 선으로만 이어져요.")]
+        : dots.length > 1 ? [...chart(dots, y.target, "live"), h("p", { className: "muted" }, "이 기기에서 화면을 열어 둔 동안 받은 값이에요 (최근 24시간). 닫아 둔 시간은 선으로만 이어져요.")]
           : h("p", { className: "blank" }, liveFailed() ? "지금 시세를 못 받아 실시간 그래프를 그릴 수 없어요." : "방금부터 1분마다 점이 쌓여요. 잠시만 열어 두세요.")),
     h("section", {}, title(`무엇이 움직이나 (${md(y.asOf)} 기준)`),
       h("div", { className: "yen-sides" }, side("내리는 힘", "📉", "down", y.down), side("올리는 힘", "📈", "up", y.up))),
