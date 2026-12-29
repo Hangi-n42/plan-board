@@ -1,6 +1,6 @@
 // 원/엔 탭. 현재 환율은 30분마다 받는 시세(못 받으면 하루 한 번 바뀌는 기준 환율), 정세와 확률은 data/yen.json에 날짜를 적어 둔 분석이다.
 import { dateLabel, num, today } from "./logic.js";
-import { livePoints, liveFailed, liveRate, rateNow } from "./live.js";
+import { livePoints, liveFailed, liveRate, liveSource, rateNow } from "./live.js";
 import { external, h, s, segments, title, won } from "./ui.js";
 
 const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -80,7 +80,7 @@ export function yenView(app, root) {
         h("p", { className: "yen-rate" }, h("strong", {}, waiting ? "…" : `${rate.toFixed(1)}원`),
           !waiting && Math.abs(diff) >= 0.05 && h("span", { className: `chg ${diff > 0 ? "up" : "down"}` }, `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff).toFixed(1)}`)),
         !waiting && h("p", { className: "yen-gap" }, rate <= y.target ? `🎯 ${y.target}원 아래예요` : `🎯 ${y.target}원까지 ${gap.toFixed(1)}% 남음`),
-        h("p", { className: "muted" }, `${live ? "Coinbase 시세예요. " : ""}은행에서 바꾸는 값과는 달라요. 등락은 전날 값과 비교해요.`)),
+        h("p", { className: "muted" }, `${live && liveSource() ? `${liveSource()} 시세예요. ` : ""}은행에서 바꾸는 값과는 달라요. 등락은 전날 값과 비교해요.`)),
       h("section", { className: "yen-call" },
         h("h2", {}, y.headline),
         h("p", { className: "muted" }, `${md(y.asOf)}에 쓴 분석 (자동으로 안 바뀜) · ${y.market.note} ${y.market.rate.toFixed(1)}원`),
