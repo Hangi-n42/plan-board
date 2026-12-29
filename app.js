@@ -449,6 +449,9 @@ function install() {
 }
 
 
+// 그래프 크기는 그릴 때 정해지므로, 두 기둥 배치가 바뀌는 폭을 넘나들면 다시 그린다.
+matchMedia("(min-width: 1180px)").addEventListener("change", () => { if (app.gh && !$("dialog").open) render(); });
+
 // 시세가 바뀌면 다시 그린다. 엔화 화면은 그래프가 이어지게 받을 때마다. 무언가 적는 중이면 다음 차례에.
 watchRate(({ moved }) => {
   if (!app.gh || $("dialog").open || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) return;

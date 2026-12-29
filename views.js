@@ -8,7 +8,7 @@ import { home, preview } from "./home.js";
 import { journal } from "./journal.js";
 import { money } from "./money.js";
 import { plan } from "./plan.js";
-import { bar, check, dateCompare, decision, recommend, flows, facts, freshness, ways } from "./shared.js";
+import { bar, check, dateCompare, decision, recommend, flows, facts, freshness, ways, JUDGED, judgedDates } from "./shared.js";
 import { stay } from "./stay.js";
 import { yenView } from "./yen.js";
 import { $, external, h, icon, isApple, link, s, segments, title, won, bagTag, tag, timeText, change } from "./ui.js";
@@ -121,10 +121,10 @@ function price(app, root, arg) {
     r && dateCompare(app, city, (date) => set({ date })),
     // 두 기둥으로 쌓아 카드 높이가 달라도 빈칸이 생기지 않게 한다. 좁은 화면에서는 CSS 순서대로 한 줄.
     h("div", { className: "fare-cols" },
-      h("div", { className: "fare-col" }, r && recommend(app, city, (date) => set({ date })), flows(app, nights)),
-      boxes && h("div", { className: "fare-col" }, whoChecks(app, r, sel, boxes.sellers), h("section", { className: "fare-trend" }, boxes.trend))),
+      h("div", { className: "fare-col" }, r && recommend(app, city, (date) => set({ date })), flows(app, nights, city)),
+      boxes && h("div", { className: "fare-col" }, whoChecks(app, r, city, sel, boxes.sellers), boxes.trend && h("section", { className: "fare-trend" }, boxes.trend))),
     boxes ? boxes.sites : h("p", { className: "blank" }, "이 조건으로 기록된 가격이 없어요."),
-    boxes && fold("dates", "다른 출발일 가격 (참고용, 지금은 갱신 안 함)",
+    boxes && fold("dates", "다른 출발일 가격 (참고용, 나고야 2/22만 갱신)",
       h("div", { className: "cal" }, [..."일월화수목금토"].map((d) => h("b", {}, d)),
         cells.map((c) => c.price
           ? h("button", { id: `c-${c.date}`, className: `cell ${priceLevel(c.price, all)}`, "aria-pressed": String(c === sel), "aria-label": `${dateLabel(c.date)} 출발 ${won(c.price)}${c.verified ? " 결제 화면에서 확인" : ""}`, onclick: () => set({ date: c.date }) },
@@ -194,11 +194,13 @@ function detail(app, r, c, basis) {
   const history = (basis === "time" ? trip : panelRoute?.trips[key])?.history;
   return { sellers: list,
     trend: priceGraph(app, history, pastRecord(app, app.extras.config.window, r.name)),
-    sites: list.length > 0 && h("section", {}, compareSites(list, (basis === "time" ? trip : panelRoute?.trips[key]) || {}, dateLabel(c.depart))) };
+    sites: list.length > 0 && h("section", {}, compareSites(list, (basis === "time" ? trip : panelRoute?.trips[key]) || {}, dateLabel(c.depart), (app.ui.open ??= {}))) };
 }
 
 // 무엇이 저절로 되고, 무엇은 사람이 브라우저로 열어 봐야 하는지.
-function whoChecks(app, r, c, sellers) {
+function whoChecks(app, r, city, c, sellers) {
+  // 자동 수집·판정·메일은 나고야의 정해 둔 날짜만. 다른 노선·날짜에는 된다고 적지 않는다.
+  const tracked = city === JUDGED && judgedDates(app).some((d) => d.start === c.depart && d.end === c.return);
   const newest = latestOnly(sellers), isAuto = (x) => /자동/.test(x.how ?? "");
   const day = (x) => `${Number(x.at.slice(5, 7))}/${Number(x.at.slice(8, 10))}`;
   const auto = newest.filter(isAuto), seen = sellers.filter((x) => !isAuto(x)).sort((a, b) => a.price - b.price);
@@ -214,8 +216,8 @@ function whoChecks(app, r, c, sellers) {
   google.className = "button";
   return h("section", { className: "fare-who", "aria-label": "자동으로 되는 것과 직접 볼 것" },
     h("div", {}, h("h3", {}, "🤖 자동으로 됨"),
-      h("ul", {},
-        h("li", {}, `판매처 ${auto.length}곳 가격 수집`, at && ` (마지막 ${day({ at })} ${at.slice(11, 16)})`),
+      !tracked ? h("p", { className: "muted" }, "이 노선·날짜는 자동 수집하지 않아요.") : h("ul", {},
+        h("li", {}, `판매처 ${auto.length}곳 가격 수집`, at && ` (마지막 ${[day({ at }), at.slice(11, 16)].filter(Boolean).join(" ")})`),
         sellers.length > auto.length + seen.length && h("li", {}, `이번에 안 잡힌 ${sellers.length - auto.length - seen.length}곳은 옛 값`),
         h("li", {}, "'사도 될까' 판정"),
         h("li", {}, "40만 원 아래로 내려오면 메일"))),
@@ -258,7 +260,7 @@ function departures(app, r, c) {
 }
 
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
-function compareSites(list, { unverified, trends }, date) {
+function compareSites(list, { unverified, trends }, date, open) {
   const newest = latestOnly(list), sorted = [...list].sort((a, b) => a.price - b.price);
   const prices = list.map((x) => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
   const at = (p) => (hi === lo ? 50 : 4 + ((p - lo) / (hi - lo)) * 92);
@@ -277,7 +279,7 @@ function compareSites(list, { unverified, trends }, date) {
   return h("div", { className: "compare" }, h("h3", {}, `${date} 출발, 사이트 ${list.length}곳 (1인 왕복, 싼 순)`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
     h("ul", { className: "dots" }, sorted.slice(0, 6).map(row)),
-    sorted.length > 6 && h("details", {}, h("summary", {}, `나머지 ${sorted.length - 6}곳 보기`), h("ul", { className: "dots" }, sorted.slice(6).map(row))),
+    sorted.length > 6 && h("details", { open: Boolean(open?.sites), ontoggle: (e) => { if (open) open.sites = e.target.open; } }, h("summary", {}, `나머지 ${sorted.length - 6}곳 보기`), h("ul", { className: "dots" }, sorted.slice(6).map(row))),
     unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
       h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
     h("p", { className: "legend" }, h("i", { className: "dot full" }), tag("bagYes"), h("i", { className: "dot half" }), tag("bagHalf"), h("i", { className: "dot empty" }), tag("bagUnknown"), tag("bagNo")));

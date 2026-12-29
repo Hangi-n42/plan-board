@@ -32,8 +32,8 @@ export function facts(app) {
 export const STATES = { buy: "기준 이하", wait: "기준 초과", old: "다시 확인", none: "자료 없음" };
 
 // 가격 흐름 그림. 고른 박수의 일정만.
-export function flows(app, nights) {
-  const charts = (app.extras.panel?.routes ?? []).flatMap((r) => Object.values(r.trips))
+export function flows(app, nights, route) {
+  const charts = (app.extras.panel?.routes ?? []).filter((r) => r.name === route).flatMap((r) => Object.values(r.trips))
     .filter((t) => daysBetween(t.depart, t.return) === nights).map((t) => priceFlow(t, today())).filter(Boolean);
   return charts.length ? h("section", { className: "signals" }, title("가격 흐름"), charts) : null;
 }
@@ -109,8 +109,8 @@ export function freshness(app) {
   const when = (at) => at ? `${dateLabel(at.slice(0, 10))}${at.length > 10 ? ` ${at.slice(11, 16)}` : ""}` : "기록 없음";
   const rows = [
     ["열어 둔 화면", "자동", "1분마다 새 자료 확인", extras.updated, "자료 올라온 때"],
-    ["구글 항공권 가격", "주기", now <= "2027-01-05" ? "1/5까지 두 날짜 모두 하루 4번 (1:23·7:23·13:23·19:23 예약, 3~8시간 늦기도 함). 다른 날짜는 갱신 안 함" : now <= "2027-01-23" ? "1/6~23은 쉼 (조회 한도)" : "2/22 출발 하루 4번, 2/20 출발 하루 1번", last.google],
-    ["판매처별 가격", "주기", now <= "2027-01-05" ? "1/5까지 2/22 출발 하루 4번, 2/20 출발 하루 2번" : now <= "2027-01-23" ? "1/6~23은 쉼 (조회 한도)" : "2/22 출발만 하루 1번", last.sellers],
+    ["구글 항공권 가격", "주기", now <= "2027-01-05" ? "2/22 출발만 하루 4번 (1:23·7:23·13:23·19:23 예약, 3~8시간 늦기도 함). 2/20 등 다른 날짜는 갱신 안 함" : now <= "2027-01-23" ? "2/22 출발만 하루 4번, 남은 조회를 다 쓰면 1/23까지 멈춤" : "2/22 출발만 하루 4번", last.google],
+    ["판매처별 가격", "주기", now <= "2027-01-05" ? "1/5까지 2/22 출발 하루 4번" : now <= "2027-01-23" ? "1/6~23은 갱신 안 함 (조회 한도)" : "2/22 출발 하루 1번", last.sellers],
     ["사도 될까 판정", "주기", "가격을 새로 받을 때마다", app.extras.panel?.newest],
     ["결제 화면 확인", now <= "2027-01-05" ? "조건부" : "수동", now <= "2027-01-05" ? "1/5까지 매일 20:41 점검. 1인 40만 원 이하일 때만 결제 화면을 열어 봄 (확인용 PC가 켜져 있어야 함)" : "필요할 때 직접 확인", last.verified],
     ["환율", "주기", "열어 두면 1분마다 지금 시세를 받아 엔화 탭과 비용 계산에 씀. 못 받을 때 쓰는 기준 환율은 하루 4번 받음 (값은 하루 한 번 바뀜)", last.rates, "기준 환율"],
@@ -148,10 +148,17 @@ export function dateCompare(app, route, pick) {
         r.prices.map((x, i) => h("td", { className: x.price < r.prices[1 - i].price ? "low" : "" }, won(x.price), change(trips[i]?.trends?.[r.seller], x), h("small", {}, stamp(x)))))))));
 }
 
+// 목표 금액과 판정, 메일은 이 노선만 본다(verdict_mail.py 와 같게).
+export const JUDGED = "나고야 왕복";
+export function judgedDates(app) {
+  const open = openDates(app.trip), active = app.trip.plans?.find((p) => p.id === app.trip.activePlan);
+  return open.length ? open : active && planDates(active) ? [planDates(active)] : [];
+}
+
 // 가격 탭 맨 위. 지금 값이 정해 둔 목표 금액 미만인지 판정한다.
 export function recommend(app, route, pick) {
-  const open = openDates(app.trip), active = app.trip.plans?.find((p) => p.id === app.trip.activePlan);
-  const dates = open.length ? open : active && planDates(active) ? [planDates(active)] : [];
+  if (route !== JUDGED) return h("section", { className: "ai-pick" }, title("지금 사도 될까"), h("p", { className: "lead" }, "목표와 판정은 나고야 항공권만 해요."));
+  const dates = judgedDates(app);
   const panel = (app.extras.panel?.routes ?? []).find((r) => r.name === route);
   const target = app.trip.targets?.[0], limit = Number(target?.amount);
   if (!panel || !dates.length || !limit) return null;
