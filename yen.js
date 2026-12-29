@@ -43,14 +43,44 @@ function chart(points, target, monthly) {
   return [svg, tip];
 }
 
+// 30분마다 새 시세를 직접 받는다. 못 받으면 하루 한 번 모으는 기준 환율을 보여 준다.
+const LIVE = "https://api.coinbase.com/v2/exchange-rates?currency=JPY", EVERY = 30 * 60000;
+let live = null, asked = 0, timer = 0;
+
+async function refreshLive(app) {
+  if (document.hidden || Date.now() - asked < EVERY - 5000) return;
+  asked = Date.now();
+  try {
+    const res = await fetch(LIVE, { cache: "no-store" });
+    const rate = Number((await res.json()).data.rates.KRW) * 100;
+    if (!res.ok || !(rate > 300 && rate < 2000)) throw new Error("환율 값 없음");
+    live = { rate, at: new Date() };
+  } catch {
+    asked = Date.now() - EVERY + 60000; // 1분 뒤 다시
+    if (live && Date.now() - live.at > EVERY * 2) live = null;
+  }
+  if (document.querySelector("main")?.dataset.view === "yen") app.render();
+}
+
+function watch(app) {
+  refreshLive(app);
+  if (timer) return;
+  const again = () => { if (document.querySelector("main")?.dataset.view === "yen") refreshLive(app); };
+  timer = setInterval(again, 60000);
+  document.addEventListener("visibilitychange", again);
+}
+
 export function yenView(app, root) {
-  const y = app.extras.yen, rates = app.extras.rates, latest = rates.at(-1), rate = num(latest?.krw_per_100jpy);
+  watch(app);
+  const y = app.extras.yen, rates = app.extras.rates, latest = rates.at(-1), rate = live?.rate ?? num(latest?.krw_per_100jpy);
   const head = h("div", { className: "page-head" }, h("h1", {}, "엔화"));
   if (!y || !rate) return root.replaceChildren(h("div", { className: "page" }, head,
     h("p", {}, app.extrasReady ? "환율 자료가 아직 없어요." : "환율을 불러오는 중이에요.")));
-  const series = yenSeries(y, rates), prev = series.filter(([d]) => d < latest.date).at(-1)?.[1];
+  const now = today(), at = live && `${String(live.at.getHours()).padStart(2, "0")}:${String(live.at.getMinutes()).padStart(2, "0")}`;
+  const series = yenSeries(y, rates), prev = series.filter(([d]) => d < (live ? now : latest.date)).at(-1)?.[1];
+  if (live) { if (series.at(-1)?.[0] === now) series.pop(); series.push([now, live.rate]); }
   const diff = prev ? rate - prev : 0, gap = ((rate - y.target) / rate) * 100;
-  const range = app.ui.yenRange ?? "year", amount = app.ui.yenAmount ?? 100000, now = today();
+  const range = app.ui.yenRange ?? "year", amount = app.ui.yenAmount ?? 100000;
   const set = (change) => { Object.assign(app.ui, change); app.render(); };
   const cost = (r) => won((amount * r) / 100);
   const side = (name, mark, kind, list) => h("div", { className: `yen-side ${kind}` }, h("h3", {}, `${mark} ${name}`),
@@ -59,11 +89,11 @@ export function yenView(app, root) {
   root.replaceChildren(h("div", { className: "page wide yen-page" }, head,
     h("div", { className: "yen-cols" },
       h("section", { className: "yen-now" },
-        h("p", { className: "muted" }, `100엔 · ${md(latest.date)} 기준 환율 (자동, 하루 한 번)`),
+        h("p", { className: "muted" }, live ? `100엔 · ${at}에 받은 시세 (30분마다 새로 받음)` : `100엔 · ${md(latest.date)} 기준 환율 (시세를 못 받아 하루 한 번 값)`),
         h("p", { className: "yen-rate" }, h("strong", {}, `${rate.toFixed(1)}원`),
           Math.abs(diff) >= 0.05 && h("span", { className: `chg ${diff > 0 ? "up" : "down"}` }, `${diff > 0 ? "▲" : "▼"} ${Math.abs(diff).toFixed(1)}`)),
         h("p", { className: "yen-gap" }, rate <= y.target ? `🎯 ${y.target}원 아래예요` : `🎯 ${y.target}원까지 ${gap.toFixed(1)}% 남음`),
-        h("p", { className: "muted" }, "실시간 시세나 은행에서 바꾸는 값과는 달라요.")),
+        h("p", { className: "muted" }, `${live ? "Coinbase 시세예요. " : ""}은행에서 바꾸는 값과는 달라요. 등락은 전날 값과 비교해요.`)),
       h("section", { className: "yen-call" },
         h("h2", {}, y.headline),
         h("p", { className: "muted" }, `${md(y.asOf)}에 쓴 분석 (자동으로 안 바뀜) · ${y.market.note} ${y.market.rate.toFixed(1)}원`),
