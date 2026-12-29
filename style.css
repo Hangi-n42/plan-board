@@ -443,7 +443,7 @@ textarea { resize: vertical; }
 
 @media (max-width: 759px) {
   :root { --bar: 56px; }
-  #top nav { position: fixed; z-index: 5; inset: auto 0 0; height: auto; margin: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  #top nav { position: fixed; z-index: 5; inset: auto 0 0; height: auto; margin: 0; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   #top nav a { flex-direction: column; gap: 2px; padding: 7px 0 6px; font-size: 12px; border: 0; }
   #top nav a .icon { width: 23px; height: 23px; }
   #top nav a[aria-current] { color: var(--red); }
@@ -786,3 +786,35 @@ label.switch:not(.tick) { display: grid; grid-template-columns: 28px minmax(0, 1
   .fare-page .compare .dots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .fare-page .fare-fold { margin: 0 0 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+
+/* 엔화 탭 */
+.page.wide.yen-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.page.wide.yen-page > * + * { margin-top: 0; }
+.yen-page .section-title { flex-wrap: wrap; }
+.yen-page .section-title h2 { white-space: nowrap; }
+#top nav a { white-space: nowrap; }
+@media (min-width: 760px) and (max-width: 899px) { #top { gap: 10px; } #top nav a { gap: 4px; padding-inline: 9px; } #top nav a .icon { display: none; } .brand span { display: none; } .tools .share { white-space: nowrap; } }
+.yen-page .yen-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 900px) { .yen-page .yen-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+.yen-rate strong { font-size: clamp(40px, 12vw, 56px); line-height: 1.15; font-weight: 800; letter-spacing: -.035em; }
+.yen-gap { font-size: 20px; font-weight: 750; margin-block: 4px; }
+.yen-odds { display: grid; gap: 8px; margin-block: 10px; }
+.yen-odds li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 14px; }
+.yen-odds .bar { grid-column: 1 / -1; }
+.yen-odds .bar i { background: var(--way-0); }
+.yen-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.yen-chart text { font-size: 11px; fill: var(--dim); }
+.yen-chart .grid { stroke: var(--line); } .yen-chart .line { fill: none; stroke: var(--way-0); stroke-width: 2; stroke-linejoin: round; }
+.yen-chart .target { stroke: var(--red); stroke-dasharray: 5 4; stroke-width: 1.5; }
+.yen-chart .now { fill: var(--way-0); stroke: var(--bg); stroke-width: 2; }
+.yen-chart .cross { stroke: var(--dim); visibility: hidden; } .yen-chart .cross.on { visibility: visible; }
+.yen-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.yen-side { padding: 12px 14px; border-radius: 10px; }
+.yen-side.down { background: var(--low); } .yen-side.up { background: var(--high); }
+.yen-side li { padding-top: 6px; } .yen-side small { display: block; font-size: 14px; }
+.yen-money { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 4px 12px; margin-block: 8px 12px; }
+.yen-money dd { text-align: right; font-weight: 750; }
+.yen-advice { list-style: decimal; padding-left: 20px; }
+.yen-dates li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.yen-page summary { cursor: pointer; font-weight: 700; margin-top: 12px; }
+.yen-sources { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 14px; }

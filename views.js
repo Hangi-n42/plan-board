@@ -10,6 +10,7 @@ import { money } from "./money.js";
 import { plan } from "./plan.js";
 import { bar, check, dateCompare, decision, recommend, flows, facts, freshness, ways } from "./shared.js";
 import { stay } from "./stay.js";
+import { yenView } from "./yen.js";
 import { $, external, h, icon, isApple, link, s, segments, title, won, bagTag, tag, timeText, change } from "./ui.js";
 
 // ---------- 더보기 ----------
@@ -416,7 +417,7 @@ function article(app, html, from, published) {
   return el;
 }
 
-export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, history, journal, more, plan, todo, price, docs }).map(([k, view]) => [k, (app, root, arg) => {
+export const VIEWS = Object.fromEntries(Object.entries({ home, today: preview, cards, compare: (app, root) => compare(app, root, facts(app)), food, money, history, journal, more, plan, todo, price, yen: yenView, docs }).map(([k, view]) => [k, (app, root, arg) => {
   if (k !== "docs") { root.dataset.view = k; docId++; }
   view(app, root, arg);
 }]));
