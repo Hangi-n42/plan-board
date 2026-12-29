@@ -1,4 +1,4 @@
-// 원/엔 탭. 현재 환율은 자동(하루 한 번 바뀌는 기준 환율), 정세와 확률은 data/yen.json에 날짜를 적어 둔 분석이다.
+// 원/엔 탭. 현재 환율은 30분마다 받는 시세(못 받으면 하루 한 번 바뀌는 기준 환율), 정세와 확률은 data/yen.json에 날짜를 적어 둔 분석이다.
 import { dateLabel, num, today } from "./logic.js";
 import { external, h, s, segments, title, won } from "./ui.js";
 

@@ -1,6 +1,6 @@
 // 인터넷이 없거나 약해도 화면이 열리게 한다. 늘 새것을 먼저 받아 보고, 안 되면 받아 둔 것을 쓴다.
 // 깃허브 API에는 손대지 않는다.
-const SHELL = "trip-shell-v55", DATA = "trip-public", PHOTOS = "trip-photos";
+const SHELL = "trip-shell-v56", DATA = "trip-public", PHOTOS = "trip-photos";
 const FILES = ["./", "style.css", "app.js", "views.js", "ui.js", "logic.js", "flow.js", "brands.js", "logos/7C.png", "logos/BX.png", "logos/KE.png", "logos/LJ.png", "logos/OZ.png", "logos/RS.png", "logos/TW.png", "logos/agoda.png", "logos/booking.png", "logos/expedia.svg", "logos/google.svg", "logos/gotogate.png", "logos/hanatour.png", "logos/kayak.jpg", "logos/kiwi.png", "logos/modetour.jpg", "logos/myrealtrip.png", "logos/naver.svg", "logos/nol.png", "logos/onlinetour.png", "logos/skyscanner.png", "logos/tourvis.png", "logos/traveloka.png", "logos/tripdotcom.svg", "logos/verygoodtour.png", "github.js", "cards.js", "food.js", "money.js", "compare.js", "fields.js", "history.js", "check.js", "journal.js", "home.js", "plan.js", "shared.js", "stay.js", "yen.js", "fonts/pretendard.css", "icon.svg", "manifest.webmanifest"];
 const PHOTO_HOST = "https://live.staticflickr.com";
 const WAIT_MS = 4000; // 이보다 느리면 받아 둔 화면을 먼저 보여 준다
