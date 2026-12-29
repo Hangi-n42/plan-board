@@ -48,6 +48,29 @@ async function refresh(changed) {
   changed({ moved: liveRate()?.rate !== before || failed !== was });
 }
 
+// 화면을 열기 전 흐름까지 보는 "1일" 그래프용. 지난 24시간의 1시간 간격 값이고, 10분 지나면 다시 받는다.
+let hours = [], hoursAt = 0, hoursAsked = 0, hoursFailed = false;
+export const dayPoints = () => hours;
+export const dayFailed = () => hoursFailed;
+export async function loadDay(changed) {
+  const now = Date.now();
+  if (now - hoursAt < 10 * 60000 || now - hoursAsked < EVERY) return;
+  hoursAsked = now;
+  const iso = (ms) => `${new Date(ms).toISOString().slice(0, 19)}Z`;
+  try {
+    const res = await fetch(`https://api.fxratesapi.com/timeseries?start_date=${iso(now - DAY)}&end_date=${iso(now)}&base=JPY&currencies=KRW&accuracy=hour`,
+      { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const got = Object.entries((await res.json()).rates)
+      .map(([at, r]) => [Date.parse(at), Math.round(r.KRW * 100000) / 1000])
+      .filter(([t, v]) => t && v > 300 && v < 2000).sort((a, b) => a[0] - b[0]);
+    if (!res.ok || got.length < 2) throw new Error("지난 값 없음");
+    hours = got; hoursAt = now; hoursFailed = false;
+  } catch {
+    hoursFailed = true;
+  }
+  changed();
+}
+
 export function watchRate(changed) {
   if (started) return;
   started = true;
