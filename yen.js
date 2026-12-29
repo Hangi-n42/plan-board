@@ -1,6 +1,6 @@
 // 원/엔 탭. 현재 환율은 30분마다 받는 시세(못 받으면 하루 한 번 바뀌는 기준 환율), 정세와 확률은 data/yen.json에 날짜를 적어 둔 분석이다.
 import { dateLabel, num, today } from "./logic.js";
-import { livePoints, liveFailed, liveRate, liveSource, rateNow } from "./live.js";
+import { dayFailed, dayPoints, livePoints, loadDay, liveFailed, liveRate, liveSource, rateNow } from "./live.js";
 import { external, h, s, segments, title, won } from "./ui.js";
 
 const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -19,7 +19,7 @@ let pointed = null;
 function chart(points, target, kind) {
   const main = document.querySelector("main")?.clientWidth || 390;
   const W = Math.max(300, Math.min(main, 1480) - 74), H = W > 800 ? 300 : 230, L = 44, R = 8, T = 10, B = 22;
-  const day = kind === "live", values = points.map((p) => p[1]);
+  const day = kind === "live" || kind === "day", values = points.map((p) => p[1]);
   // 실시간은 오늘 움직임이 보이게 좁게 잡는다. 기준선은 범위 안에 들 때만 긋는다.
   const all = day ? values : [...values, target];
   const min = Math.min(...all), max = Math.max(...all);
@@ -57,7 +57,7 @@ function chart(points, target, kind) {
     const box = svg.getBoundingClientRect(), at = ((e.clientX - box.left) * W) / box.width;
     let i = 0;
     for (let k = 1; k < xs.length; k++) if (Math.abs(xs[k] - at) < Math.abs(xs[i] - at)) i = k;
-    pointed = { kind, at: points[i][0] };
+    pointed = { kind, at: points[i][0], end: i === points.length - 1 };
     show(i);
   };
   svg.addEventListener("pointermove", move);
@@ -69,7 +69,7 @@ function chart(points, target, kind) {
     tip.className = "yen-tip"; cross.classList.remove("on");
     dot.setAttribute("cx", xs.at(-1)); dot.setAttribute("cy", y(last));
   });
-  const kept = pointed?.kind === kind ? points.findIndex((p) => p[0] === pointed.at) : -1;
+  const kept = pointed?.kind === kind ? pointed.end ? points.length - 1 : points.findIndex((p) => p[0] === pointed.at) : -1;
   if (kept >= 0) show(kept);
   return [h("div", { className: "yen-plot" }, svg, tip), h("p", { className: "muted" }, "그래프에 커서를 올리거나 누르면 그때 값이 보여요.")];
 }
@@ -88,6 +88,11 @@ export function yenView(app, root) {
   const range = app.ui.yenRange ?? "live", amount = app.ui.yenAmount ?? 100000;
   const set = (change) => { Object.assign(app.ui, change); app.render(); };
   const dots = livePoints().map(([ms, v]) => [clockOf(ms), v, ms]);
+  if (range === "day") loadDay(() => app.render());
+  // 지난 값 뒤에 방금 받은 시세를 잇는다. 오늘이 아닌 시각에는 "어제"를 붙인다.
+  const past = dayPoints().filter(([ms]) => !live || ms < live.at.getTime());
+  if (past.length && live) past.push([live.at.getTime(), live.rate]);
+  const hourly = past.map(([ms, v]) => [`${new Date(ms).toDateString() === new Date().toDateString() ? "" : "어제 "}${clockOf(ms)}`, v, ms]);
   const cost = (r) => won((amount * r) / 100);
   const side = (name, mark, kind, list) => h("div", { className: `yen-side ${kind}` }, h("h3", {}, `${mark} ${name}`),
     h("ul", {}, list.map(([what, why]) => h("li", {}, h("b", {}, what), h("small", {}, why)))));
@@ -107,8 +112,10 @@ export function yenView(app, root) {
           h("span", { className: "bar", "aria-hidden": "true" }, h("i", { css: { width: `${p}%` } }))))),
         h("p", { className: "muted" }, y.oddsNote))),
     h("section", { className: "yen-chart" },
-      title("흐름", segments("기간", [["live", "실시간"], ["year", "1년"], ["long", "2005년부터"]], range, (v) => set({ yenRange: v }))),
-      range !== "live" ? chart(range === "long" ? y.monthly : series, y.target, range)
+      title("흐름", segments("기간", [["live", "실시간"], ["day", "1일"], ["year", "1년"], ["long", "2005년부터"]], range, (v) => set({ yenRange: v }))),
+      range === "day" ? (hourly.length > 1 ? [...chart(hourly, y.target, "day"), h("p", { className: "muted" }, "지난 24시간의 1시간 간격 값(FXRatesAPI)과 방금 받은 시세예요.")]
+        : h("p", { className: "blank" }, dayFailed() ? "지난 하루 값을 못 받았어요. 잠시 뒤 다시 시도해요." : "지난 하루 값을 받는 중이에요."))
+        : range !== "live" ? chart(range === "long" ? y.monthly : series, y.target, range)
         : dots.length > 1 ? [...chart(dots, y.target, "live"), h("p", { className: "muted" }, "이 기기에서 화면을 열어 둔 동안 받은 값이에요 (최근 24시간). 닫아 둔 시간은 선으로만 이어져요.")]
           : h("p", { className: "blank" }, liveFailed() ? "지금 시세를 못 받아 실시간 그래프를 그릴 수 없어요." : "방금부터 1분마다 점이 쌓여요. 잠시만 열어 두세요.")),
     h("section", {}, title(`무엇이 움직이나 (${md(y.asOf)} 기준)`),
