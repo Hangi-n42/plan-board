@@ -223,7 +223,7 @@ function whoChecks(app, r, city, c, sellers) {
         h("li", {}, "40만 원 아래로 내려오면 메일"))),
     h("div", { className: "fare-mine" }, h("h3", {}, "👀 브라우저로 직접 봐야 함"),
       h("ul", {},
-        seen.length > 0 && h("li", {}, "자동 갱신 안 되는 값: ", seen.map((x) => `${x.seller}(${day(x)})`).join(", ")),
+        seen.length > 0 && h("li", {}, `직접 본 값 ${seen.length}곳은 자동 갱신 안 됨 (마지막 ${day({ at: seen.map((x) => x.at).sort().at(-1) })})`),
         h("li", {}, bagTag("미확인"), " 인 곳의 수하물"),
         h("li", {}, "결제 화면의 최종 금액"),
         h("li", {}, "네이버 항공권 (수집 불가)")),
@@ -261,25 +261,27 @@ function departures(app, r, c) {
 
 // 사이트별 가격을 한 줄에 점 하나로. 채운 점은 수하물 포함, 빈 점은 미확인이나 미포함.
 function compareSites(list, { unverified, trends }, date, open) {
-  const newest = latestOnly(list), sorted = [...list].sort((a, b) => a.price - b.price);
-  const prices = list.map((x) => x.price), lo = Math.min(...prices), hi = Math.max(...prices);
-  const at = (p) => (hi === lo ? 50 : 4 + ((p - lo) / (hi - lo)) * 92);
+  // 가장 최근 날에 본 값을 위에 싼 순으로, 그 전에 본 값은 따로 아래에 둔다(옛 싼값이 지금 값처럼 보이지 않게).
+  const newest = latestOnly(list), byPrice = (a, b) => a.price - b.price;
+  const sorted = [...newest].sort(byPrice), older = list.filter((x) => !newest.includes(x)).sort(byPrice);
+  const prices = newest.map((x) => x.price), lo = Math.min(...prices), hi = Math.max(...prices); // 눈금은 최근 값 기준
+  const at = (p) => (hi === lo ? 50 : 4 + ((Math.min(hi, Math.max(lo, p)) - lo) / (hi - lo)) * 92);
   const best = sorted[0];
   const row = (x) => {
     const f = flightInfo(x.out);
     const bag = x.baggage === "포함" ? "full" : x.baggage === "일부 포함" ? "half" : "empty";
-    return h("li", { className: [x === best && "best", !newest.includes(x) && "stale"].filter(Boolean).join(" ") },
+    return h("li", { className: [x === best && "best", older.includes(x) && "stale"].filter(Boolean).join(" ") },
       h("span", { className: "site" }, brand(x.seller)),
       h("span", { className: "track", "aria-hidden": "true" }, h("i", { className: `dot ${bag}`, css: { left: `${at(x.price)}%` } })),
       h("b", {}, won(x.price), change(trends?.[x.seller], x)),
       h("small", {}, brand(f.airline), " ", timeText(f.time), ` · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)} `,
-        bagTag(x.baggage), tag(x.verified ? "paid" : "list"), tag(/자동/.test(x.how ?? "") ? "auto" : "manual"),
-        !newest.includes(x) && h("em", { className: "old" }, " 옛 값")));
+        bagTag(x.baggage), tag(x.verified ? "paid" : "list"), tag(/자동/.test(x.how ?? "") ? "auto" : "manual")));
   };
-  return h("div", { className: "compare" }, h("h3", {}, `${date} 출발, 사이트 ${list.length}곳 (1인 왕복, 싼 순)`),
+  return h("div", { className: "compare" }, h("h3", {}, `${date} 출발, 1인 왕복 (최근 값 ${sorted.length}곳, 싼 순)`),
     h("p", { className: "axis" }, h("span", {}, `← ${manwon(lo)} 싼 쪽`), h("span", {}, `${manwon(hi)} →`)),
     h("ul", { className: "dots" }, sorted.slice(0, 6).map(row)),
     sorted.length > 6 && h("details", { open: Boolean(open?.sites), ontoggle: (e) => { if (open) open.sites = e.target.open; } }, h("summary", {}, `나머지 ${sorted.length - 6}곳 보기`), h("ul", { className: "dots" }, sorted.slice(6).map(row))),
+    older.length > 0 && h("details", { open: Boolean(open?.older), ontoggle: (e) => { if (open) open.older = e.target.open; } }, h("summary", {}, `지난 기록 ${older.length}곳 (그 전에 본 값, 지금 가격 아닐 수 있음)`), h("ul", { className: "dots" }, older.map(row))),
     unverified?.length > 0 && [h("p", { className: "group" }, "결제 화면에서 확인 안 됨 (최저가에서 제외)"),
       h("ul", { className: "unverified" }, unverified.map((x) => h("li", {}, brand(x.seller), ` ${won(x.price)} · ${dateLabel(x.at.slice(0, 10))} ${x.at.slice(11, 16)}에 본 값`)))],
     h("p", { className: "legend" }, h("i", { className: "dot full" }), tag("bagYes"), h("i", { className: "dot half" }), tag("bagHalf"), h("i", { className: "dot empty" }), tag("bagUnknown"), tag("bagNo")));
@@ -290,7 +292,7 @@ function compareSites(list, { unverified, trends }, date, open) {
 function priceGraph(app, history, past) {
   const staleDays = app.extras.panel?.stale_days;
   const mode = past && past[app.ui.past]?.length ? app.ui.past : "off"; // 지난 기록은 고르기 전에는 숨긴다.
-  const now = topLines(history, { staleDays });
+  const now = topLines(history, { staleDays, latestDay: true }); // 지난 날 본 싼값이 지금 값처럼 위에 오지 않게
   const old = mode === "off" ? { hours: [], lines: [] } : topLines(past[mode], { staleDays, hours: 500 });
   const hours = [...new Set([...old.hours, ...now.hours])].sort();
   const toggle = past && segments("지난 기록", [["direct", "과거: 직접 본 값"], ["watch", "과거: 자동 기록"], ["off", "과거 숨김"]], mode,

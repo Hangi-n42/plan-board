@@ -371,7 +371,7 @@ export function byFreshness(list) {
 }
 
 // 지금 가장 싼 항공편 5개의 시간별 가격. 한 줄은 '판매처 + 항공사'이고, 최근 확인이 오래된 것은 뺀다.
-export function topLines(history, { limit = 5, staleDays = 3, hours: width = 48 } = {}) {
+export function topLines(history, { limit = 5, staleDays = 3, hours: width = 48, latestDay = false } = {}) {
   const lines = new Map();
   for (const [at, seller, out, price] of [...(history ?? [])].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const { airline, time } = flightInfo(out), id = `${seller}|${airline}`, hour = at.slice(0, 13);
@@ -386,7 +386,8 @@ export function topLines(history, { limit = 5, staleDays = 3, hours: width = 48 
   });
   if (!all.length) return { hours: [], lines: [] };
   const newest = Math.max(...all.map((l) => stamp(`${l.hour}:00`)));
-  const top = all.filter((l) => newest - stamp(`${l.hour}:00`) <= staleDays * 864e5).sort((a, b) => a.price - b.price).slice(0, limit);
+  const day = all.map((l) => l.hour.slice(0, 10)).sort().at(-1);
+  const top = all.filter((l) => (latestDay ? l.hour.startsWith(day) : newest - stamp(`${l.hour}:00`) <= staleDays * 864e5)).sort((a, b) => a.price - b.price).slice(0, limit);
   const hours = [...new Set(top.flatMap((l) => [...l.points.keys()]))].sort().slice(-width);
   return { hours, lines: top };
 }
