@@ -239,6 +239,11 @@ test("시간별 그래프: 싼 5개만, 오래된 것은 빼고 한 번 본 것�
   assert.equal(lines[1].points.size, 1);
 });
 
+test("가장 최근 날에 본 것만 고를 수 있다", () => {
+  const h = [["2027-01-01 20:41", "a", "KE 17:30", 377800], ["2027-01-02 11:20", "b", "KE 17:30", 394800]];
+  assert.deepEqual(topLines(h, { latestDay: true }).lines.map((l) => l.seller), ["b"]);
+});
+
 test("'아침'과 '오전'은 같은 항공편 줄로 본다", () => {
   const { lines } = topLines([["2026-12-23 19:40", "카약", "진에어 아침", 460400], ["2026-12-27 16:00", "카약", "진에어 오전", 456033]]);
   assert.equal(lines.length, 1);
